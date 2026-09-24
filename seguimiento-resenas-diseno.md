@@ -31,6 +31,16 @@ Evaluar antes de empezar:
 
 **Primera tarea en la nube:** analizar los tres repositorios (SaaS de base de datos con parámetros, CRM con QRs, agente de WhatsApp), resumir qué se puede reutilizar y recomendar A o B. No escribir código de producto en esa tarea.
 
+### Decisiones de Rocco (2026-09-24, después del análisis de la etapa 1)
+
+- **La opción A queda descartada.** El módulo no va dentro de PlataformaCRM.
+- Quedan dos caminos abiertos: **un proyecto aparte con la estructura de los repos existentes** (este repo, `Seguimiento-ImagenVisual`), o **un módulo dentro de Xentech** (`Base-de-datos-Xentech`). Todavía no se eligió entre los dos.
+- **Negocio:** es para una empresa de cartelería, no para concesionarias. El modelo `Quote` del CRM no aplica.
+- **Presupuesto:** se crea un modelo `Presupuesto` propio.
+- **IA:** se usa OpenRouter, con el mismo patrón `LlmProvider` de Xentech y del CRM. Donde este documento dice "API de Claude", leer OpenRouter. La salida estructurada va por tool calling con una única tool forzada, o por `response_format`, según lo que soporte el modelo elegido.
+- **Reseñas:** son propias, no se usa Resea. Tienen que verse en la web pública de la empresa.
+- **Dominio público:** los links de reseña necesitan un dominio real. La idea es usar el de la web de la empresa. Pendiente: qué dominio es, en qué plataforma está la web y si se pueden agregar registros DNS (por ejemplo, un subdominio `resenas.`).
+
 ---
 
 ## 3. Stack
