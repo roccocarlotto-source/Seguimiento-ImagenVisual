@@ -30,7 +30,7 @@ export default async function Config({ searchParams }: { searchParams: Promise<{
           <h2 style={{ margin: 0 }}>Mail</h2>
           <label>Asunto<input type="text" name="asuntoEmail" defaultValue={c.asuntoEmail} required /></label>
           <label>Texto<textarea name="plantillaEmail" defaultValue={c.plantillaEmail} required style={{ minHeight: 170 }} />
-            <span className="ayuda">Al final del mail se agrega solo un botón «Dejar mi reseña» y el enlace para darse de baja.</span></label>
+            <span className="ayuda">Al final del mail se agrega solo una línea chica para darse de baja. El mail sale como texto simple, sin botones, para que no caiga en Promociones.</span></label>
           <div><span className="ayuda">Vista previa:</span><div className="prev"><strong>{completar(c.asuntoEmail, ejemplo)}</strong>{"\n\n"}{completar(c.plantillaEmail, ejemplo)}</div></div>
         </section>
         <section className="caja" style={{ display: "grid", gap: 14 }}>
