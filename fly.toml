@@ -1,0 +1,22 @@
+# Configuracion de Fly.io. Region: Sao Paulo (gru), junto a la base de Supabase.
+app = "seguimiento-imagenvisual"
+primary_region = "gru"
+
+[build]
+
+[deploy]
+  # Antes de cada version nueva, aplica los cambios pendientes de la base de datos.
+  release_command = "npx prisma migrate deploy"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  # Se apaga sola cuando nadie la usa y se prende con la primera visita.
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+[[vm]]
+  memory = "512mb"
+  cpu_kind = "shared"
+  cpus = 1
