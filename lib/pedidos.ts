@@ -171,9 +171,8 @@ export async function procesarMails(ahora = new Date(), limite = 50): Promise<Re
     const res = await enviarMail({
       para: e.cliente.email,
       asunto: e.asunto ?? config.empresa,
-      texto: `${e.mensaje}\n\n—\nSi no querés recibir más mails: ${linkBaja}`,
-      html: htmlDelMail(e.mensaje, e.link, linkBaja, config.empresa),
-      linkBajaUnClic: `${env.appUrl}/api/baja/${e.cliente.tokenBaja}`,
+      texto: `${e.mensaje}\n\nSi no querés recibir más mails nuestros, avisanos acá: ${linkBaja}`,
+      html: htmlDelMail(e.mensaje, e.link, linkBaja),
     });
     if (res.ok) {
       await db.envio.update({ where: { id }, data: { estado: "ENVIADO", enviadoEn: new Date(), idExterno: res.id, error: null } });
