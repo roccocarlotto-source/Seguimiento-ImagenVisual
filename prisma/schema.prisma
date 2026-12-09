@@ -1,0 +1,116 @@
+// Modelo de datos del seguimiento de reseñas de Imagen Visual.
+// Ver docs/seguimiento-resenas-diseno.md (sección 4). Esta primera versión
+// cubre solo el pedido de reseña; los presupuestos llegan en otra etapa.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Cliente {
+  id             String    @id @default(cuid())
+  nombre         String
+  apellido       String
+  telefono       String?
+  email          String?
+  // Obligatorio al cargar: ¿el cliente aceptó que le escribamos por WhatsApp?
+  aceptaWhatsapp Boolean
+  // Token para el enlace de baja que va en cada mail. No adivinable.
+  tokenBaja      String    @unique
+  bajaEmailEn    DateTime?
+  bajaWhatsappEn DateTime?
+  creadoEn       DateTime  @default(now())
+
+  envios Envio[]
+  tokens TokenResena[]
+}
+
+enum Canal {
+  EMAIL
+  WHATSAPP
+}
+
+enum Destino {
+  GOOGLE
+  WEB
+}
+
+enum EstadoEnvio {
+  // Mail esperando su hora.
+  PROGRAMADO
+  // Tomado por un proceso de envío (evita mandar dos veces).
+  ENVIANDO
+  // WhatsApp armado, falta que alguien toque "Enviar".
+  PENDIENTE_CLIC
+  ENVIADO
+  FALLIDO
+  CANCELADO
+}
+
+model Envio {
+  id             String      @id @default(cuid())
+  clienteId      String
+  cliente        Cliente     @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  canal          Canal
+  destino        Destino
+  estado         EstadoEnvio
+  link           String
+  asunto         String?
+  mensaje        String
+  programadoPara DateTime
+  enviadoEn      DateTime?
+  error          String?
+  idExterno      String?
+  creadoEn       DateTime    @default(now())
+
+  @@index([estado, programadoPara])
+}
+
+model TokenResena {
+  id        String    @id @default(cuid())
+  token     String    @unique
+  clienteId String
+  cliente   Cliente   @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  venceEn   DateTime
+  usadoEn   DateTime?
+  creadoEn  DateTime  @default(now())
+  resena    Resena?
+}
+
+enum EstadoResena {
+  PENDIENTE
+  APROBADA
+  RECHAZADA
+}
+
+model Resena {
+  id           String       @id @default(cuid())
+  tokenId      String       @unique
+  token        TokenResena  @relation(fields: [tokenId], references: [id], onDelete: Cascade)
+  // null si es anónima
+  nombreVisible String?
+  estrellas    Int
+  comentario   String?
+  estado       EstadoResena @default(PENDIENTE)
+  creadaEn     DateTime     @default(now())
+}
+
+// Una sola fila (id = 1) con la configuración de la empresa.
+model Config {
+  id                   Int    @id @default(1)
+  empresa              String @default("Imagen Visual")
+  linkGoogle           String @default("")
+  plantillaWhatsapp    String @default("Hola {nombre}, ¿cómo estás? Queríamos saber si quedaste satisfecho con nuestro servicio. Si es así, dejanos una reseña en {link}\n\nSi no querés recibir más mensajes, respondé BAJA.")
+  asuntoEmail          String @default("¿Cómo te fue con {empresa}?")
+  plantillaEmail       String @default("Hola {nombre}, ¿cómo estás?\n\nQueríamos saber si quedaste satisfecho con nuestro servicio. Si es así, dejanos una reseña en {link}\n\n¡Gracias!\n{empresa}")
+  // Días entre la carga del cliente y el mail. 0 = en el momento.
+  diasDemora           Int    @default(0)
+  horaDesde            Int    @default(9)
+  horaHasta            Int    @default(20)
+  diasVenceToken       Int    @default(30)
+}

@@ -1,0 +1,20 @@
+# Manda los mails programados cada 15 minutos llamando a /api/cron.
+# Hay que cargar dos secretos en GitHub (Settings → Secrets and variables → Actions):
+#   APP_URL      la dirección pública de la app, sin barra final
+#   CRON_SECRET  el mismo valor que la variable CRON_SECRET de la app
+# El horario de envío lo controla la app: fuera de horario no manda nada.
+name: Enviar mails programados
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+jobs:
+  enviar:
+    runs-on: ubuntu-latest
+    if: ${{ vars.ENVIO_ACTIVO == 'si' }}
+    steps:
+      - name: Llamar a /api/cron
+        run: |
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            "${{ secrets.APP_URL }}/api/cron"

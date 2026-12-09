@@ -1,0 +1,17 @@
+.resena{max-width:560px;margin:0 auto;padding:32px 18px 60px}
+.resena .marca{text-align:center;margin:0 0 18px}
+.tarjeta{background:#fff;border:1px solid var(--linea);border-radius:18px;padding:26px 22px;display:grid;gap:16px}
+.tarjeta h1{font-size:24px}.bajada{color:var(--suave);margin:-8px 0 0}
+.tarjeta .error{background:#fee2e2;color:#7f1d1d;padding:10px 12px;border-radius:10px;margin:0}
+.estrellas-in{border:0;padding:0}
+.estrellas-in legend,.como legend,.campo{font-weight:600;font-size:15px;margin-bottom:6px}
+.fila-estrellas{display:flex;flex-direction:row-reverse;justify-content:flex-end;gap:4px}
+.fila-estrellas input{position:absolute;opacity:0;width:1px;height:1px}
+.fila-estrellas label{font-size:44px;line-height:1;color:#d4d4d8;cursor:pointer;padding:2px;transition:color .1s}
+.fila-estrellas span:has(input:checked) label,.fila-estrellas span:has(input:checked)~span label,
+.fila-estrellas span:hover label,.fila-estrellas span:hover~span label{color:#f59e0b}
+.fila-estrellas input:focus-visible+label{outline:2px solid var(--rojo);border-radius:6px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.campo{display:grid;gap:6px}
+.como{border:0;padding:0;display:grid;gap:6px}.como input{width:18px;height:18px;accent-color:var(--rojo)}.como label{display:flex;gap:8px;align-items:center}
+.tarjeta button{min-height:48px;border:0;border-radius:999px;background:var(--rojo);color:#fff;font:700 16px inherit;font-family:inherit;cursor:pointer}

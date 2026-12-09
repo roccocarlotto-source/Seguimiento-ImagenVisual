@@ -1,0 +1,47 @@
+:root{--rojo:#c8102e;--rojo-osc:#a00d25;--tinta:#18181b;--suave:#52525b;--linea:#e4e4e7;--fondo:#f6f6f7;--ok:#15803d;--aviso:#b45309;--error:#b91c1c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+a{color:var(--rojo)}
+h1{font-size:26px;line-height:1.15;margin:0 0 6px}h2{font-size:19px;margin:0 0 12px}
+.barra{background:#fff;border-bottom:1px solid var(--linea)}
+.barra .in{max-width:1080px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:20px;min-height:60px;flex-wrap:wrap}
+.marca{font-weight:800;letter-spacing:.01em;text-decoration:none;color:var(--tinta)}.marca b{color:var(--rojo)}
+.barra nav{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.barra nav a{text-decoration:none;color:var(--suave);padding:8px 12px;border-radius:8px}
+.barra nav a:hover{background:var(--fondo);color:var(--tinta)}
+main{max-width:1080px;margin:0 auto;padding:28px 20px 60px}
+.sub{color:var(--suave);margin:0 0 22px}
+.caja{background:#fff;border:1px solid var(--linea);border-radius:14px;padding:20px;margin-bottom:18px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media(max-width:700px){.grid2{grid-template-columns:1fr}}
+label{display:grid;gap:5px;font-size:14.5px;font-weight:600}
+.ayuda{font-weight:400;color:var(--suave);font-size:13.5px}
+input[type=text],input[type=email],input[type=tel],input[type=password],input[type=url],input[type=number],input[type=search],textarea,select{font:inherit;font-weight:400;border:1px solid #d4d4d8;border-radius:10px;padding:10px 12px;background:#fff;width:100%}
+textarea{min-height:120px;resize:vertical}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--rojo);outline-offset:1px}
+fieldset{border:1px solid var(--linea);border-radius:12px;padding:12px 16px;margin:0}
+legend{font-weight:600;font-size:14.5px;padding:0 6px}
+.op{display:flex;gap:8px;align-items:center;font-weight:400;padding:4px 0}
+.op input{width:18px;height:18px;accent-color:var(--rojo)}
+.fila{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:0 16px;border-radius:999px;border:1px solid #d4d4d8;background:#fff;color:var(--tinta);font:600 15px/1 inherit;font-family:inherit;text-decoration:none;cursor:pointer}
+.btn:hover{border-color:#a1a1aa}
+.btn.pri{background:var(--rojo);border-color:var(--rojo);color:#fff}.btn.pri:hover{background:var(--rojo-osc)}
+.btn.wa{background:#1fa855;border-color:#1fa855;color:#fff}
+.btn.chico{min-height:34px;padding:0 12px;font-size:14px}
+.btn.peligro{color:var(--error)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--linea);vertical-align:top}
+th{font-size:13px;color:var(--suave);font-weight:600}
+.tabla{overflow-x:auto}
+.chip{display:inline-block;font-size:12.5px;font-weight:600;padding:3px 9px;border-radius:999px;background:#f4f4f5;color:var(--suave);white-space:nowrap}
+.chip.ok{background:#dcfce7;color:var(--ok)}.chip.aviso{background:#fef3c7;color:var(--aviso)}.chip.error{background:#fee2e2;color:var(--error)}.chip.rojo{background:#ffe4e6;color:var(--rojo-osc)}
+.msg{padding:12px 14px;border-radius:10px;margin-bottom:18px;font-size:15px}
+.msg.ok{background:#dcfce7;color:#14532d}.msg.error{background:#fee2e2;color:#7f1d1d}
+.vacio{color:var(--suave);padding:8px 0}
+.prev{white-space:pre-wrap;background:var(--fondo);border-radius:10px;padding:10px 12px;font-size:14.5px;color:#3f3f46}
+.cifras{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.cifras div{background:#fff;border:1px solid var(--linea);border-radius:14px;padding:14px 16px}
+.cifras strong{display:block;font-size:28px;line-height:1.1}.cifras span{color:var(--suave);font-size:14px}
+@media(max-width:700px){.cifras{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.estrellas{color:#f59e0b;letter-spacing:2px;white-space:nowrap}
