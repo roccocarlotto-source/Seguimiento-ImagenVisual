@@ -63,3 +63,8 @@ th{font-size:13px;color:var(--suave);font-weight:600}
 body:has(.barra-carga.on){cursor:progress}
 @media (prefers-reduced-motion:reduce){.barra-carga.on{animation:none;background:var(--rojo)}}
 .cifras div.esq-cifra{background:linear-gradient(90deg,#ececef 25%,#f6f6f8 50%,#ececef 75%);background-size:200% 100%}
+/* Secciones más marcadas: fondo más oscuro, tarjetas con sombra y encabezado propio */
+body{background:#eceef2}
+.caja{border:1px solid #d6d8de;border-radius:14px;box-shadow:0 1px 2px rgba(24,24,27,.05),0 6px 18px rgba(24,24,27,.06);margin-bottom:24px}
+.caja > h2:first-child{margin:-20px -20px 18px!important;padding:14px 20px 14px 17px;background:#f6f7f9;border-bottom:1px solid #e4e5ea;border-left:3px solid var(--rojo);border-radius:14px 14px 0 0;font-size:17px}
+.cifras div{border-color:#d6d8de;box-shadow:0 1px 2px rgba(24,24,27,.05),0 6px 18px rgba(24,24,27,.06)}
