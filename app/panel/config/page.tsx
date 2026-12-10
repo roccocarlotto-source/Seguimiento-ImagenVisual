@@ -35,14 +35,9 @@ export default async function Config({ searchParams }: { searchParams: Promise<{
           <div><span className="ayuda">Vista previa:</span><div className="prev"><strong>{completar(c.asuntoEmail, ejemplo)}</strong>{"\n\n"}{completar(c.plantillaEmail, ejemplo)}</div></div>
         </section>
         <section className="caja" style={{ display: "grid", gap: 14 }}>
-          <h2 style={{ margin: 0 }}>Tiempos</h2>
-          <div className="grid2">
-            <label>Días entre la carga y el mail (si elegís «en X días»)<input type="number" name="diasDemora" min={0} max={60} defaultValue={c.diasDemora} /></label>
-            <label>Días de validez del link de la página propia<input type="number" name="diasVenceToken" min={1} max={365} defaultValue={c.diasVenceToken} /></label>
-            <label>Los mails salen desde las (hora)<input type="number" name="horaDesde" min={0} max={23} defaultValue={c.horaDesde} /></label>
-            <label>hasta las (hora)<input type="number" name="horaHasta" min={1} max={24} defaultValue={c.horaHasta} /></label>
-          </div>
-          <p className="ayuda" style={{ margin: 0 }}>Hora de Montevideo. Fuera de ese horario, los mails esperan.</p>
+          <h2 style={{ margin: 0 }}>Página propia de reseñas</h2>
+          <label style={{ maxWidth: 420 }}>Días de validez del link<input type="number" name="diasVenceToken" min={1} max={365} defaultValue={c.diasVenceToken} />
+            <span className="ayuda">Después de esos días, el link de la página propia ya no sirve.</span></label>
         </section>
         <div><Boton className="btn pri">Guardar</Boton></div>
       </form>

@@ -8,46 +8,17 @@ import { db } from "@/lib/db";
 import { COOKIE } from "@/lib/sesion";
 import { leerConfig } from "@/lib/config";
 import { variablesDesconocidas } from "@/lib/plantilla";
-import {
-  ErrorDeUso,
-  cancelarEnvio,
-  crearCliente,
-  darDeBaja,
-  pedirResena,
-  procesarMails,
-  reintentar,
-  validarCliente,
-  type ResumenPedido,
-} from "@/lib/pedidos";
+import { ErrorDeUso, crearCliente, darDeBaja, enviarMailAhora, reintentar, validarCliente } from "@/lib/pedidos";
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const volverCon = (ruta: string, tipo: "ok" | "error", msg: string): never =>
   redirect(`${ruta}${ruta.includes("?") ? "&" : "?"}${tipo}=${encodeURIComponent(msg)}`);
-
-function opcionesDelPedido(f: FormData) {
-  return {
-    destino: (txt(f, "destino") === "WEB" ? "WEB" : "GOOGLE") as Destino,
-    porEmail: f.get("porEmail") === "on",
-    porWhatsapp: f.get("porWhatsapp") === "on",
-    mailAhora: txt(f, "cuando") !== "demora",
-  };
-}
-
-async function despuesDelPedido(r: ResumenPedido, mailAhora: boolean) {
-  // Si el mail sale "ahora", no esperamos al envío programado.
-  if (mailAhora && r.creados.some((c) => c.startsWith("Mail"))) {
-    const p = await procesarMails();
-    if (p.fueraDeHorario) r.creados.push("Está fuera del horario de envío: el mail sale apenas abra el horario.");
-    if (p.fallidos) r.omitidos.push("El mail no se pudo enviar. Mirá el error en el historial.");
-  }
-  return [...r.creados, ...r.omitidos].join(" ");
-}
+const destinoDe = (f: FormData): Destino => (txt(f, "destino") === "WEB" ? "WEB" : "GOOGLE");
 
 export async function crearClienteAccion(f: FormData) {
   const acepta = txt(f, "aceptaWhatsapp");
   if (acepta !== "si" && acepta !== "no") volverCon("/panel/clientes/nuevo", "error", "Marcá si el cliente acepta WhatsApp (sí o no).");
   let id = "";
-  let resumen = "Cliente cargado.";
   try {
     const c = await crearCliente({
       nombre: txt(f, "nombre"),
@@ -57,16 +28,12 @@ export async function crearClienteAccion(f: FormData) {
       aceptaWhatsapp: acepta === "si",
     });
     id = c.id;
-    if (f.get("pedir") === "on") {
-      const o = opcionesDelPedido(f);
-      resumen += " " + (await despuesDelPedido(await pedirResena(c.id, o), o.mailAhora));
-    }
   } catch (e) {
-    if (e instanceof ErrorDeUso) volverCon(id ? `/panel/clientes/${id}` : "/panel/clientes/nuevo", "error", e.message);
+    if (e instanceof ErrorDeUso) volverCon("/panel/clientes/nuevo", "error", e.message);
     throw e;
   }
   revalidatePath("/panel");
-  volverCon(`/panel/clientes/${id}`, "ok", resumen.trim());
+  volverCon(`/panel/clientes/${id}`, "ok", "Cliente cargado. Ahora pedile la reseña con los botones de abajo.");
 }
 
 export async function editarClienteAccion(f: FormData) {
@@ -87,21 +54,12 @@ export async function editarClienteAccion(f: FormData) {
   volverCon(`/panel/clientes/${id}`, "ok", "Datos guardados.");
 }
 
-export async function pedirResenaAccion(f: FormData) {
+// Botón "Enviar por mail" de la ficha del cliente.
+export async function enviarMailAccion(f: FormData) {
   const id = txt(f, "id");
-  const o = opcionesDelPedido(f);
-  if (!o.porEmail && !o.porWhatsapp) volverCon(`/panel/clientes/${id}`, "error", "Elegí al menos un canal: mail o WhatsApp.");
-  let msg = "";
-  try {
-    const r = await pedirResena(id, o);
-    if (!r.creados.length) volverCon(`/panel/clientes/${id}`, "error", r.omitidos.join(" ") || "No se pudo armar el pedido.");
-    msg = await despuesDelPedido(r, o.mailAhora);
-  } catch (e) {
-    if (e instanceof ErrorDeUso) volverCon(`/panel/clientes/${id}`, "error", e.message);
-    throw e;
-  }
+  const r = await enviarMailAhora(id, destinoDe(f));
   revalidatePath("/panel");
-  volverCon(`/panel/clientes/${id}`, "ok", msg);
+  volverCon(`/panel/clientes/${id}`, r.ok ? "ok" : "error", r.ok ? r.mensaje : r.error);
 }
 
 export async function bajaAccion(f: FormData) {
@@ -126,25 +84,10 @@ export async function eliminarClienteAccion(f: FormData) {
   volverCon("/panel/clientes", "ok", "Cliente eliminado con su historial y sus reseñas.");
 }
 
-export async function cancelarEnvioAccion(f: FormData) {
-  await cancelarEnvio(txt(f, "envio"));
-  revalidatePath("/panel");
-  volverCon(txt(f, "volver") || "/panel", "ok", "Envío cancelado.");
-}
-
 export async function reintentarAccion(f: FormData) {
-  await reintentar(txt(f, "envio"));
-  const p = await procesarMails();
-  const volver = txt(f, "volver") || "/panel";
-  if (p.fueraDeHorario) volverCon(volver, "ok", "Quedó programado: sale cuando abra el horario de envío.");
-  volverCon(volver, p.fallidos ? "error" : "ok", p.fallidos ? "Volvió a fallar. Mirá el error." : "Mail enviado.");
-}
-
-export async function enviarPendientesAccion() {
-  const p = await procesarMails();
+  const r = await reintentar(txt(f, "envio"));
   revalidatePath("/panel");
-  if (p.fueraDeHorario) volverCon("/panel", "error", "Está fuera del horario de envío configurado.");
-  volverCon("/panel", "ok", `Enviados: ${p.enviados}. Fallidos: ${p.fallidos}.`);
+  volverCon(txt(f, "volver") || "/panel", r.ok ? "ok" : "error", r.ok ? r.mensaje : r.error);
 }
 
 export async function moderarAccion(f: FormData) {
@@ -156,24 +99,17 @@ export async function moderarAccion(f: FormData) {
 }
 
 export async function guardarConfigAccion(f: FormData) {
-  const n = (k: string, min: number, max: number, def: number) => {
-    const v = Number(txt(f, k));
-    return Number.isInteger(v) && v >= min && v <= max ? v : def;
-  };
   const actual = await leerConfig();
+  const venc = Number(txt(f, "diasVenceToken"));
   const datos = {
     empresa: txt(f, "empresa") || actual.empresa,
     linkGoogle: txt(f, "linkGoogle"),
     plantillaWhatsapp: String(f.get("plantillaWhatsapp") ?? "").trim(),
     asuntoEmail: txt(f, "asuntoEmail"),
     plantillaEmail: String(f.get("plantillaEmail") ?? "").trim(),
-    diasDemora: n("diasDemora", 0, 60, actual.diasDemora),
-    horaDesde: n("horaDesde", 0, 23, actual.horaDesde),
-    horaHasta: n("horaHasta", 1, 24, actual.horaHasta),
-    diasVenceToken: n("diasVenceToken", 1, 365, actual.diasVenceToken),
+    diasVenceToken: Number.isInteger(venc) && venc >= 1 && venc <= 365 ? venc : actual.diasVenceToken,
   };
   if (datos.linkGoogle && !/^https:\/\//.test(datos.linkGoogle)) volverCon("/panel/config", "error", "El link de Google tiene que empezar con https://");
-  if (datos.horaDesde >= datos.horaHasta) volverCon("/panel/config", "error", "La hora de inicio tiene que ser antes que la de fin.");
   for (const [nombre, p] of [["WhatsApp", datos.plantillaWhatsapp], ["mail", datos.plantillaEmail]] as const) {
     if (!p.includes("{link}")) volverCon("/panel/config", "error", `La plantilla de ${nombre} tiene que incluir {link}.`);
     const raras = variablesDesconocidas(p);

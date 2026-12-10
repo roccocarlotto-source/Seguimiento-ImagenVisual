@@ -1,10 +1,9 @@
-import { Prisma, type Destino } from "@prisma/client";
+import { Prisma, type Destino, type Cliente, type Config } from "@prisma/client";
 import { db } from "./db";
 import { leerConfig } from "./config";
 import { completar } from "./plantilla";
 import { normalizarTelefono } from "./telefono";
 import { tokenAleatorio } from "./tokens";
-import { dentroDeHorario } from "./horario";
 import { enviarMail, htmlDelMail } from "./mail";
 import { env } from "./env";
 
@@ -46,157 +45,124 @@ export async function crearCliente(d: DatosCliente) {
   });
 }
 
-export type OpcionesPedido = {
-  destino: Destino;
-  porEmail: boolean;
-  porWhatsapp: boolean;
-  // true: el mail sale ya (dentro del horario). false: usa los días de demora de la configuración.
-  mailAhora: boolean;
-};
+// ---- Por qué un canal no está disponible para un cliente (null = disponible) ----
 
-export type ResumenPedido = { creados: string[]; omitidos: string[] };
+export function motivoSinMail(c: Pick<Cliente, "email" | "bajaEmailEn">): string | null {
+  if (!c.email) return "El cliente no tiene mail cargado.";
+  if (c.bajaEmailEn) return "El cliente pidió no recibir más mails.";
+  return null;
+}
 
-// Arma el pedido de reseña de un cliente: un mail programado y/o un WhatsApp
-// listo para mandar con un clic. Los dos llevan el mismo link.
-export async function pedirResena(clienteId: string, o: OpcionesPedido, ahora = new Date()): Promise<ResumenPedido> {
+export function motivoSinWhatsapp(c: Pick<Cliente, "telefono" | "aceptaWhatsapp" | "bajaWhatsappEn">): string | null {
+  if (!c.aceptaWhatsapp) return "El cliente no aceptó que le escribamos por WhatsApp.";
+  if (!normalizarTelefono(c.telefono)) return "El cliente no tiene un celular válido.";
+  if (c.bajaWhatsappEn) return "El cliente pidió no recibir más mensajes.";
+  return null;
+}
+
+type Tx = Prisma.TransactionClient;
+
+// El link que va en el mensaje: el de Google, o uno único de la página propia.
+async function crearLink(tx: Tx, clienteId: string, destino: Destino, config: Config, ahora: Date): Promise<string> {
+  if (destino === "GOOGLE") {
+    if (!config.linkGoogle.trim()) throw new ErrorDeUso("Falta el link de reseñas de Google. Cargalo en Configuración.");
+    return config.linkGoogle.trim();
+  }
+  const t = await tx.tokenResena.create({
+    data: { token: tokenAleatorio(), clienteId, venceEn: new Date(ahora.getTime() + config.diasVenceToken * DIA) },
+  });
+  return `${env.appUrl}/r/${t.token}`;
+}
+
+export type Resultado = { ok: true; mensaje: string } | { ok: false; error: string };
+
+// Manda un envío de mail que ya está en estado ENVIANDO y lo deja ENVIADO o FALLIDO.
+async function mandarMail(envioId: string): Promise<Resultado> {
+  const e = await db.envio.findUniqueOrThrow({ where: { id: envioId }, include: { cliente: true } });
+  const sinMail = motivoSinMail(e.cliente);
+  if (sinMail) {
+    await db.envio.update({ where: { id: envioId }, data: { estado: "CANCELADO", error: sinMail } });
+    return { ok: false, error: sinMail };
+  }
+  const linkBaja = `${env.appUrl}/baja/${e.cliente.tokenBaja}`;
+  const res = await enviarMail({
+    para: e.cliente.email!,
+    asunto: e.asunto ?? "",
+    texto: `${e.mensaje}\n\nSi no querés recibir más mails nuestros, avisanos acá: ${linkBaja}`,
+    html: htmlDelMail(e.mensaje, e.link, linkBaja),
+  });
+  if (res.ok) {
+    await db.envio.update({ where: { id: envioId }, data: { estado: "ENVIADO", enviadoEn: new Date(), idExterno: res.id, error: null } });
+    return { ok: true, mensaje: `Mail enviado a ${e.cliente.email}.` };
+  }
+  await db.envio.update({ where: { id: envioId }, data: { estado: "FALLIDO", error: res.error.slice(0, 500) } });
+  return { ok: false, error: `El mail no se pudo enviar: ${res.error}` };
+}
+
+// Botón "Enviar por mail": arma el mensaje y lo manda en el momento.
+export async function enviarMailAhora(clienteId: string, destino: Destino, ahora = new Date()): Promise<Resultado> {
   const config = await leerConfig();
-  const cliente = await db.cliente.findUniqueOrThrow({ where: { id: clienteId } });
-  const creados: string[] = [];
-  const omitidos: string[] = [];
-
-  const quiereEmail = o.porEmail && !!cliente.email && !cliente.bajaEmailEn;
-  if (o.porEmail && !cliente.email) omitidos.push("Mail: el cliente no tiene mail.");
-  if (o.porEmail && cliente.email && cliente.bajaEmailEn) omitidos.push("Mail: el cliente pidió no recibir más mails.");
-
-  const tel = normalizarTelefono(cliente.telefono);
-  const quiereWa = o.porWhatsapp && cliente.aceptaWhatsapp && !!tel && !cliente.bajaWhatsappEn;
-  if (o.porWhatsapp && !cliente.aceptaWhatsapp) omitidos.push("WhatsApp: el cliente no aceptó que le escribamos por WhatsApp.");
-  else if (o.porWhatsapp && !tel) omitidos.push("WhatsApp: el teléfono no es un celular válido.");
-  else if (o.porWhatsapp && cliente.bajaWhatsappEn) omitidos.push("WhatsApp: el cliente pidió no recibir más mensajes.");
-
-  if (!quiereEmail && !quiereWa) return { creados, omitidos };
-
-  if (o.destino === "GOOGLE" && !config.linkGoogle.trim())
-    throw new ErrorDeUso("Falta el link de reseñas de Google. Cargalo en Configuración.");
-
-  await db.$transaction(async (tx) => {
-    let link = config.linkGoogle.trim();
-    if (o.destino === "WEB") {
-      const t = await tx.tokenResena.create({
-        data: { token: tokenAleatorio(), clienteId, venceEn: new Date(ahora.getTime() + config.diasVenceToken * DIA) },
-      });
-      link = `${env.appUrl}/r/${t.token}`;
-    }
-    const vars = { nombre: cliente.nombre, apellido: cliente.apellido, link, empresa: config.empresa };
-
-    if (quiereEmail) {
-      const cuando = o.mailAhora ? ahora : new Date(ahora.getTime() + config.diasDemora * DIA);
-      await tx.envio.create({
+  const c = await db.cliente.findUniqueOrThrow({ where: { id: clienteId } });
+  const motivo = motivoSinMail(c);
+  if (motivo) return { ok: false, error: motivo };
+  try {
+    const envio = await db.$transaction(async (tx) => {
+      const link = await crearLink(tx, clienteId, destino, config, ahora);
+      const vars = { nombre: c.nombre, apellido: c.apellido, link, empresa: config.empresa };
+      return tx.envio.create({
         data: {
-          clienteId,
-          canal: "EMAIL",
-          destino: o.destino,
-          estado: "PROGRAMADO",
-          link,
+          clienteId, canal: "EMAIL", destino, estado: "ENVIANDO", link,
           asunto: completar(config.asuntoEmail, vars),
           mensaje: completar(config.plantillaEmail, vars),
-          programadoPara: cuando,
-        },
-      });
-      creados.push(o.mailAhora || config.diasDemora === 0 ? "Mail listo para salir." : `Mail programado en ${config.diasDemora} día(s).`);
-    }
-    if (quiereWa) {
-      await tx.envio.create({
-        data: {
-          clienteId,
-          canal: "WHATSAPP",
-          destino: o.destino,
-          estado: "PENDIENTE_CLIC",
-          link,
-          mensaje: completar(config.plantillaWhatsapp, vars),
           programadoPara: ahora,
         },
       });
-      creados.push("WhatsApp listo para mandar con un clic.");
-    }
-  });
-  return { creados, omitidos };
+    });
+    return mandarMail(envio.id);
+  } catch (e) {
+    if (e instanceof ErrorDeUso) return { ok: false, error: e.message };
+    throw e;
+  }
 }
 
 export function linkWhatsapp(telefono: string, mensaje: string): string {
   return `https://wa.me/${telefono}?text=${encodeURIComponent(mensaje)}`;
 }
 
-// Marca el WhatsApp como enviado y devuelve el link de wa.me para abrirlo.
-// Si ya estaba enviado, igual devuelve el link (para volver a abrirlo).
-export async function abrirWhatsapp(envioId: string): Promise<string | null> {
-  const e = await db.envio.findUnique({ where: { id: envioId }, include: { cliente: true } });
-  if (!e || e.canal !== "WHATSAPP" || e.estado === "CANCELADO") return null;
-  const tel = normalizarTelefono(e.cliente.telefono);
-  if (!tel) return null;
-  await db.envio.updateMany({
-    where: { id: envioId, estado: "PENDIENTE_CLIC" },
-    data: { estado: "ENVIADO", enviadoEn: new Date() },
-  });
-  return linkWhatsapp(tel, e.mensaje);
-}
-
-export type ResultadoProceso = { enviados: number; fallidos: number; cancelados: number; fueraDeHorario: boolean };
-
-// Manda los mails programados que ya vencieron. Seguro de correr dos veces a la
-// vez: cada envío se "toma" con una actualización condicional antes de mandarlo.
-export async function procesarMails(ahora = new Date(), limite = 50): Promise<ResultadoProceso> {
-  const r: ResultadoProceso = { enviados: 0, fallidos: 0, cancelados: 0, fueraDeHorario: false };
+// Botón "Enviar por WhatsApp": arma el mensaje, lo anota como enviado y
+// devuelve el link de wa.me que abre el chat con el texto escrito.
+export async function enviarWhatsapp(clienteId: string, destino: Destino, ahora = new Date()): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
   const config = await leerConfig();
-  if (!dentroDeHorario(ahora, config.horaDesde, config.horaHasta)) return { ...r, fueraDeHorario: true };
-
-  const vencidos = await db.envio.findMany({
-    where: { canal: "EMAIL", estado: "PROGRAMADO", programadoPara: { lte: ahora } },
-    orderBy: { programadoPara: "asc" },
-    take: limite,
-    select: { id: true },
-  });
-
-  for (const { id } of vencidos) {
-    const tomado = await db.envio.updateMany({ where: { id, estado: "PROGRAMADO" }, data: { estado: "ENVIANDO" } });
-    if (tomado.count !== 1) continue; // otro proceso lo tomó
-
-    const e = await db.envio.findUniqueOrThrow({ where: { id }, include: { cliente: true } });
-    if (!e.cliente.email || e.cliente.bajaEmailEn) {
-      await db.envio.update({ where: { id }, data: { estado: "CANCELADO", error: "El cliente se dio de baja o no tiene mail." } });
-      r.cancelados++;
-      continue;
-    }
-    const linkBaja = `${env.appUrl}/baja/${e.cliente.tokenBaja}`;
-    const res = await enviarMail({
-      para: e.cliente.email,
-      asunto: e.asunto ?? config.empresa,
-      texto: `${e.mensaje}\n\nSi no querés recibir más mails nuestros, avisanos acá: ${linkBaja}`,
-      html: htmlDelMail(e.mensaje, e.link, linkBaja),
+  const c = await db.cliente.findUniqueOrThrow({ where: { id: clienteId } });
+  const motivo = motivoSinWhatsapp(c);
+  if (motivo) return { ok: false, error: motivo };
+  try {
+    const envio = await db.$transaction(async (tx) => {
+      const link = await crearLink(tx, clienteId, destino, config, ahora);
+      const vars = { nombre: c.nombre, apellido: c.apellido, link, empresa: config.empresa };
+      return tx.envio.create({
+        data: {
+          clienteId, canal: "WHATSAPP", destino, estado: "ENVIADO", link,
+          mensaje: completar(config.plantillaWhatsapp, vars),
+          programadoPara: ahora, enviadoEn: ahora,
+        },
+      });
     });
-    if (res.ok) {
-      await db.envio.update({ where: { id }, data: { estado: "ENVIADO", enviadoEn: new Date(), idExterno: res.id, error: null } });
-      r.enviados++;
-    } else {
-      await db.envio.update({ where: { id }, data: { estado: "FALLIDO", error: res.error.slice(0, 500) } });
-      r.fallidos++;
-    }
+    return { ok: true, url: linkWhatsapp(normalizarTelefono(c.telefono)!, envio.mensaje) };
+  } catch (e) {
+    if (e instanceof ErrorDeUso) return { ok: false, error: e.message };
+    throw e;
   }
-  return r;
 }
 
-export async function reintentar(envioId: string) {
-  await db.envio.updateMany({
+// Reintenta un mail que falló. Seguro ante dos clics seguidos: solo uno lo "toma".
+export async function reintentar(envioId: string): Promise<Resultado> {
+  const tomado = await db.envio.updateMany({
     where: { id: envioId, canal: "EMAIL", estado: "FALLIDO" },
-    data: { estado: "PROGRAMADO", programadoPara: new Date(), error: null },
+    data: { estado: "ENVIANDO", error: null },
   });
-}
-
-export async function cancelarEnvio(envioId: string) {
-  await db.envio.updateMany({
-    where: { id: envioId, estado: { in: ["PROGRAMADO", "PENDIENTE_CLIC", "FALLIDO"] } },
-    data: { estado: "CANCELADO" },
-  });
+  if (tomado.count !== 1) return { ok: false, error: "Ese mail ya no está pendiente de reintento." };
+  return mandarMail(envioId);
 }
 
 export async function darDeBaja(clienteId: string, canal: "EMAIL" | "WHATSAPP") {
@@ -218,5 +184,3 @@ export async function bajaPorToken(tokenBaja: string): Promise<boolean> {
   if (!c.bajaEmailEn) await darDeBaja(c.id, "EMAIL");
   return true;
 }
-
-export const esErrorUnico = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";

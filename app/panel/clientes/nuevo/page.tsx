@@ -1,15 +1,13 @@
-import { leerConfig } from "@/lib/config";
 import { crearClienteAccion } from "../../acciones";
-import { Aviso, CamposPedido } from "../../ui";
+import { Aviso } from "../../ui";
 import { Boton } from "@/app/Boton";
 
 export default async function Nuevo({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const sp = await searchParams;
-  const config = await leerConfig();
   return (
     <>
       <h1>Nuevo cliente</h1>
-      <p className="sub">Cargá sus datos y, si querés, el pedido de reseña sale en el mismo paso.</p>
+      <p className="sub">Cargá sus datos. Después, en su ficha, le pedís la reseña por mail o WhatsApp con un botón.</p>
       <Aviso sp={sp} />
       <form action={crearClienteAccion} className="caja" style={{ display: "grid", gap: 16 }}>
         <div className="grid2">
@@ -26,8 +24,6 @@ export default async function Nuevo({ searchParams }: { searchParams: Promise<{ 
           </div>
           <p className="ayuda" style={{ margin: "4px 0 0" }}>Por ejemplo: nos escribió él por WhatsApp, o lo acordamos en persona o por teléfono.</p>
         </fieldset>
-        <label className="op" style={{ fontWeight: 600 }}><input type="checkbox" name="pedir" defaultChecked />Pedirle una reseña ahora</label>
-        <CamposPedido diasDemora={config.diasDemora} hayGoogle={!!config.linkGoogle} />
         <div><Boton className="btn pri">Guardar cliente</Boton></div>
       </form>
     </>

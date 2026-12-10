@@ -3,8 +3,10 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { leerConfig } from "@/lib/config";
 import { formatoFecha } from "@/lib/horario";
-import { bajaAccion, cancelarEnvioAccion, editarClienteAccion, eliminarClienteAccion, pedirResenaAccion, reactivarAccion, reintentarAccion } from "../../acciones";
-import { Aviso, CamposPedido, ChipEstado, Estrellas, nombreCanal, nombreDestino } from "../../ui";
+import { bajaAccion, editarClienteAccion, eliminarClienteAccion, enviarMailAccion, reactivarAccion, reintentarAccion } from "../../acciones";
+import { motivoSinMail, motivoSinWhatsapp } from "@/lib/pedidos";
+import { BotonWhatsapp } from "../../BotonWhatsapp";
+import { Aviso, ChipEstado, Estrellas, nombreCanal, nombreDestino } from "../../ui";
 import { Boton } from "@/app/Boton";
 
 export default async function Ficha({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
@@ -16,6 +18,9 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
   if (!c) notFound();
   const volver = `/panel/clientes/${c.id}`;
   const resenas = c.tokens.flatMap((t) => (t.resena ? [t.resena] : []));
+  const sinMail = motivoSinMail(c);
+  const sinWa = motivoSinWhatsapp(c);
+  const hayGoogle = !!config.linkGoogle;
 
   return (
     <>
@@ -26,10 +31,23 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
 
       <section className="caja">
         <h2>Pedir reseña</h2>
-        <form action={pedirResenaAccion} style={{ display: "grid", gap: 14 }}>
+        <form action={enviarMailAccion} style={{ display: "grid", gap: 16 }}>
           <input type="hidden" name="id" value={c.id} />
-          <CamposPedido diasDemora={config.diasDemora} hayGoogle={!!config.linkGoogle} />
-          <div><Boton className="btn pri" espera="Armando…">Armar pedido</Boton></div>
+          <fieldset>
+            <legend>Link de la reseña</legend>
+            <label className="op"><input type="radio" name="destino" value="GOOGLE" defaultChecked={hayGoogle} disabled={!hayGoogle} />Google {hayGoogle ? "" : <span className="ayuda">(cargalo en Configuración)</span>}</label>
+            <label className="op"><input type="radio" name="destino" value="WEB" defaultChecked={!hayGoogle} />Página propia (reseñas de la web)</label>
+          </fieldset>
+          <div className="fila">
+            <Boton className="btn pri" espera="Enviando mail…" disabled={!!sinMail}>Enviar por mail</Boton>
+            <BotonWhatsapp clienteId={c.id} deshabilitado={!!sinWa} />
+          </div>
+          {(sinMail || sinWa) && (
+            <p className="ayuda" style={{ margin: 0 }}>
+              {sinMail && <>Mail: {sinMail} </>}
+              {sinWa && <>WhatsApp: {sinWa}</>}
+            </p>
+          )}
         </form>
       </section>
 
@@ -45,9 +63,7 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
                 <td><ChipEstado e={e.estado} />{e.error && <><br /><span className="ayuda">{e.error}</span></>}</td>
                 <td>{formatoFecha(e.enviadoEn ?? e.programadoPara)}</td>
                 <td style={{ whiteSpace: "nowrap" }}>
-                  {e.estado === "PENDIENTE_CLIC" && <a className="btn wa chico" href={`/api/wa/${e.id}`} target="_blank" rel="noopener">Abrir WhatsApp</a>}
                   {e.estado === "FALLIDO" && e.canal === "EMAIL" && <form action={reintentarAccion}><input type="hidden" name="envio" value={e.id} /><input type="hidden" name="volver" value={volver} /><Boton className="btn chico" espera="Enviando…">Reintentar</Boton></form>}
-                  {["PROGRAMADO", "PENDIENTE_CLIC"].includes(e.estado) && <form action={cancelarEnvioAccion} style={{ marginTop: 6 }}><input type="hidden" name="envio" value={e.id} /><input type="hidden" name="volver" value={volver} /><Boton className="btn chico" espera="…">Cancelar</Boton></form>}
                 </td>
               </tr>
             ))}</tbody>
