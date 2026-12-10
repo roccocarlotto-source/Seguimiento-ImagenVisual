@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { bajaPorToken } from "@/lib/pedidos";
 import { leerConfig } from "@/lib/config";
 import "../../r/resena.css";
+import { Boton } from "@/app/Boton";
 
 async function confirmar(form: FormData) {
   "use server";
@@ -22,7 +23,7 @@ export default async function Baja({ params, searchParams }: { params: Promise<{
         : <form action={confirmar} style={{ display: "grid", gap: 14 }}>
             <h1>¿Dejar de recibir mails de {config.empresa}?</h1>
             <input type="hidden" name="token" value={token} />
-            <button type="submit">Sí, no quiero recibir más mails</button>
+            <Boton className="" espera="Un momento…">Sí, no quiero recibir más mails</Boton>
           </form>}
       </div>
     </main>

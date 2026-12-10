@@ -2,6 +2,7 @@ import { leerConfig } from "@/lib/config";
 import { completar } from "@/lib/plantilla";
 import { guardarConfigAccion } from "../acciones";
 import { Aviso } from "../ui";
+import { Boton } from "@/app/Boton";
 
 export default async function Config({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const sp = await searchParams;
@@ -43,7 +44,7 @@ export default async function Config({ searchParams }: { searchParams: Promise<{
           </div>
           <p className="ayuda" style={{ margin: 0 }}>Hora de Montevideo. Fuera de ese horario, los mails esperan.</p>
         </section>
-        <div><button className="btn pri" type="submit">Guardar</button></div>
+        <div><Boton className="btn pri">Guardar</Boton></div>
       </form>
     </>
   );

@@ -39,7 +39,8 @@ describe("sesión", () => {
     expect(await sesionValida(s.valor)).toBe(true);
     expect(await sesionValida(s.valor.replace(/.$/, (c) => (c === "0" ? "1" : "0")))).toBe(false);
     expect(await sesionValida(String(Date.now() + 1e6) + "." + s.valor.split(".")[1])).toBe(false);
-    expect(await sesionValida(s.valor, Date.now() + 31 * 864e5)).toBe(false);
+    expect(await sesionValida(s.valor, Date.now() + 29 * 60e3)).toBe(true);
+    expect(await sesionValida(s.valor, Date.now() + 31 * 60e3)).toBe(false); // 30 min sin uso
     expect(await sesionValida(undefined)).toBe(false);
   });
   it("compara la contraseña", () => {

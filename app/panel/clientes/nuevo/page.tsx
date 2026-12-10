@@ -1,6 +1,7 @@
 import { leerConfig } from "@/lib/config";
 import { crearClienteAccion } from "../../acciones";
 import { Aviso, CamposPedido } from "../../ui";
+import { Boton } from "@/app/Boton";
 
 export default async function Nuevo({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const sp = await searchParams;
@@ -27,7 +28,7 @@ export default async function Nuevo({ searchParams }: { searchParams: Promise<{ 
         </fieldset>
         <label className="op" style={{ fontWeight: 600 }}><input type="checkbox" name="pedir" defaultChecked />Pedirle una reseña ahora</label>
         <CamposPedido diasDemora={config.diasDemora} hayGoogle={!!config.linkGoogle} />
-        <div><button className="btn pri" type="submit">Guardar cliente</button></div>
+        <div><Boton className="btn pri">Guardar cliente</Boton></div>
       </form>
     </>
   );

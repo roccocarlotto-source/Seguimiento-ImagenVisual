@@ -4,6 +4,7 @@ import { formatoFecha } from "@/lib/horario";
 import { mostrarTelefono, normalizarTelefono } from "@/lib/telefono";
 import { cancelarEnvioAccion, enviarPendientesAccion, reintentarAccion } from "./acciones";
 import { Aviso, ChipEstado, nombreCanal, nombreDestino } from "./ui";
+import { Boton } from "@/app/Boton";
 
 export default async function Inicio({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const sp = await searchParams;
@@ -49,7 +50,7 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
                     <a className="btn wa" href={`/api/wa/${e.id}`} target="_blank" rel="noopener">Abrir WhatsApp</a>
                     <form action={cancelarEnvioAccion} style={{ marginTop: 8 }}>
                       <input type="hidden" name="envio" value={e.id} />
-                      <button className="btn chico" type="submit">Descartar</button>
+                      <Boton className="btn chico" espera="…">Descartar</Boton>
                     </form>
                   </td>
                 </tr>
@@ -63,7 +64,7 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
       <section className="caja">
         <div className="fila" style={{ justifyContent: "space-between" }}>
           <h2 style={{ margin: 0 }}>Mails</h2>
-          {vencidos > 0 && <form action={enviarPendientesAccion}><button className="btn chico" type="submit">Enviar {vencidos} pendiente{vencidos === 1 ? "" : "s"} ahora</button></form>}
+          {vencidos > 0 && <form action={enviarPendientesAccion}><Boton className="btn chico" espera="Enviando…">Enviar {vencidos} pendiente{vencidos === 1 ? "" : "s"} ahora</Boton></form>}
         </div>
         {fallidos.length > 0 && (
           <div className="tabla" style={{ marginTop: 12 }}><table>
@@ -72,7 +73,7 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
               <tr key={e.id}>
                 <td><Link href={`/panel/clientes/${e.clienteId}`}>{e.cliente.nombre} {e.cliente.apellido}</Link><br /><span className="ayuda">{nombreCanal(e.canal)}</span></td>
                 <td>{e.error}</td>
-                <td>{e.canal === "EMAIL" && <form action={reintentarAccion}><input type="hidden" name="envio" value={e.id} /><button className="btn chico" type="submit">Reintentar</button></form>}</td>
+                <td>{e.canal === "EMAIL" && <form action={reintentarAccion}><input type="hidden" name="envio" value={e.id} /><Boton className="btn chico" espera="Enviando…">Reintentar</Boton></form>}</td>
               </tr>
             ))}</tbody>
           </table></div>

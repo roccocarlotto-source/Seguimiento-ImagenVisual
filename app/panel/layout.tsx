@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { salirAccion } from "./acciones";
+import { Boton } from "@/app/Boton";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ export default function Panel({ children }: { children: React.ReactNode }) {
             <Link href="/panel/clientes">Clientes</Link>
             <Link href="/panel/resenas">Reseñas web</Link>
             <Link href="/panel/config">Configuración</Link>
-            <form action={salirAccion}><button className="btn chico" type="submit">Salir</button></form>
+            <form action={salirAccion}><Boton className="btn chico" espera="Saliendo…">Salir</Boton></form>
           </nav>
         </div>
       </header>

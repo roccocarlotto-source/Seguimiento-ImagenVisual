@@ -2,6 +2,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { formatoFecha } from "@/lib/horario";
 import { Aviso, ChipEstado, nombreCanal } from "../ui";
+import { Boton } from "@/app/Boton";
 
 export default async function Clientes({ searchParams }: { searchParams: Promise<{ q?: string; ok?: string; error?: string }> }) {
   const sp = await searchParams;
@@ -21,7 +22,7 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
       <Aviso sp={sp} />
       <form className="fila" style={{ marginBottom: 16 }}>
         <input type="search" name="q" defaultValue={q} placeholder="Buscar por nombre, mail o teléfono" style={{ maxWidth: 380 }} aria-label="Buscar" />
-        <button className="btn" type="submit">Buscar</button>
+        <Boton espera="Buscando…">Buscar</Boton>
       </form>
       <div className="caja tabla">
         {clientes.length === 0 ? <p className="vacio">{q ? "No hay clientes que coincidan." : "Todavía no cargaste clientes."}</p> : (

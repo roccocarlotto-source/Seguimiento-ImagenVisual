@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { estadoDelToken, guardarResena, MAX_COMENTARIO } from "@/lib/resenas";
 import { leerConfig } from "@/lib/config";
 import "../resena.css";
+import { Boton } from "@/app/Boton";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +48,7 @@ export default async function Resena({ params, searchParams }: { params: Promise
             <label><input type="radio" name="como" value="nombre" defaultChecked /> Como {estado.nombreCorto}</label>
             <label><input type="radio" name="como" value="anonimo" /> Anónimo</label>
           </fieldset>
-          <button type="submit">Enviar reseña</button>
+          <Boton className="" espera="Enviando…">Enviar reseña</Boton>
         </form>
       )}
     </main>

@@ -5,6 +5,7 @@ import { leerConfig } from "@/lib/config";
 import { formatoFecha } from "@/lib/horario";
 import { bajaAccion, cancelarEnvioAccion, editarClienteAccion, eliminarClienteAccion, pedirResenaAccion, reactivarAccion, reintentarAccion } from "../../acciones";
 import { Aviso, CamposPedido, ChipEstado, Estrellas, nombreCanal, nombreDestino } from "../../ui";
+import { Boton } from "@/app/Boton";
 
 export default async function Ficha({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
@@ -28,7 +29,7 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
         <form action={pedirResenaAccion} style={{ display: "grid", gap: 14 }}>
           <input type="hidden" name="id" value={c.id} />
           <CamposPedido diasDemora={config.diasDemora} hayGoogle={!!config.linkGoogle} />
-          <div><button className="btn pri" type="submit">Armar pedido</button></div>
+          <div><Boton className="btn pri" espera="Armando…">Armar pedido</Boton></div>
         </form>
       </section>
 
@@ -45,8 +46,8 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
                 <td>{formatoFecha(e.enviadoEn ?? e.programadoPara)}</td>
                 <td style={{ whiteSpace: "nowrap" }}>
                   {e.estado === "PENDIENTE_CLIC" && <a className="btn wa chico" href={`/api/wa/${e.id}`} target="_blank" rel="noopener">Abrir WhatsApp</a>}
-                  {e.estado === "FALLIDO" && e.canal === "EMAIL" && <form action={reintentarAccion}><input type="hidden" name="envio" value={e.id} /><input type="hidden" name="volver" value={volver} /><button className="btn chico" type="submit">Reintentar</button></form>}
-                  {["PROGRAMADO", "PENDIENTE_CLIC"].includes(e.estado) && <form action={cancelarEnvioAccion} style={{ marginTop: 6 }}><input type="hidden" name="envio" value={e.id} /><input type="hidden" name="volver" value={volver} /><button className="btn chico" type="submit">Cancelar</button></form>}
+                  {e.estado === "FALLIDO" && e.canal === "EMAIL" && <form action={reintentarAccion}><input type="hidden" name="envio" value={e.id} /><input type="hidden" name="volver" value={volver} /><Boton className="btn chico" espera="Enviando…">Reintentar</Boton></form>}
+                  {["PROGRAMADO", "PENDIENTE_CLIC"].includes(e.estado) && <form action={cancelarEnvioAccion} style={{ marginTop: 6 }}><input type="hidden" name="envio" value={e.id} /><input type="hidden" name="volver" value={volver} /><Boton className="btn chico" espera="…">Cancelar</Boton></form>}
                 </td>
               </tr>
             ))}</tbody>
@@ -77,7 +78,7 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
               <label className="op"><input type="radio" name="aceptaWhatsapp" value="no" defaultChecked={!c.aceptaWhatsapp} />No</label>
             </div>
           </fieldset>
-          <div><button className="btn" type="submit">Guardar cambios</button></div>
+          <div><Boton>Guardar cambios</Boton></div>
         </form>
       </section>
 
@@ -86,8 +87,8 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
         {([["EMAIL", "mails", c.bajaEmailEn], ["WHATSAPP", "WhatsApp", c.bajaWhatsappEn]] as const).map(([canal, nombre, baja]) => (
           <form key={canal} action={baja ? reactivarAccion : bajaAccion} className="fila" style={{ marginBottom: 10 }}>
             <input type="hidden" name="id" value={c.id} /><input type="hidden" name="canal" value={canal} />
-            {baja ? <><span className="chip error">Pidió no recibir {nombre} ({formatoFecha(baja)})</span><button className="btn chico" type="submit">Reactivar</button></>
-                  : <><span>Recibe {nombre}</span><button className="btn chico" type="submit">Dar de baja</button></>}
+            {baja ? <><span className="chip error">Pidió no recibir {nombre} ({formatoFecha(baja)})</span><Boton className="btn chico" espera="…">Reactivar</Boton></>
+                  : <><span>Recibe {nombre}</span><Boton className="btn chico" espera="…">Dar de baja</Boton></>}
           </form>
         ))}
         <p className="ayuda" style={{ margin: 0 }}>Si el cliente responde «BAJA» por WhatsApp, dalo de baja acá.</p>
@@ -98,7 +99,7 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
         <form action={eliminarClienteAccion} className="fila">
           <input type="hidden" name="id" value={c.id} />
           <label className="op"><input type="checkbox" name="confirmar" />Sí, eliminar sus datos, el historial y sus reseñas</label>
-          <button className="btn chico peligro" type="submit">Eliminar</button>
+          <Boton className="btn chico peligro" espera="Eliminando…">Eliminar</Boton>
         </form>
       </section>
     </>

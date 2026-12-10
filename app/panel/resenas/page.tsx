@@ -3,6 +3,7 @@ import { env } from "@/lib/env";
 import { formatoFecha } from "@/lib/horario";
 import { moderarAccion } from "../acciones";
 import { Estrellas } from "../ui";
+import { Boton } from "@/app/Boton";
 
 const ETIQUETA = { PENDIENTE: ["Por revisar", "aviso"], APROBADA: ["Publicada", "ok"], RECHAZADA: ["Oculta", "error"] } as const;
 
@@ -30,7 +31,7 @@ export default async function Resenas() {
               <form key={estado} action={moderarAccion}>
                 <input type="hidden" name="id" value={r.id} />
                 <input type="hidden" name="estado" value={estado} />
-                <button className={clase} type="submit">{texto}</button>
+                <Boton className={clase} espera="…">{texto}</Boton>
               </form>
             ))}
           </div>

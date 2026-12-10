@@ -45,3 +45,21 @@ th{font-size:13px;color:var(--suave);font-weight:600}
 .cifras strong{display:block;font-size:28px;line-height:1.1}.cifras span{color:var(--suave);font-size:14px}
 @media(max-width:700px){.cifras{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .estrellas{color:#f59e0b;letter-spacing:2px;white-space:nowrap}
+/* Indicadores de carga */
+.rueda{display:inline-block;width:15px;height:15px;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;animation:girar .7s linear infinite;flex:none}
+.rueda.oscura,.btn:not(.pri):not(.wa) .rueda{border-color:#d4d4d8;border-top-color:var(--rojo)}
+@keyframes girar{to{transform:rotate(360deg)}}
+.btn:disabled,button:disabled{opacity:.75;cursor:progress}
+.cargando-txt{display:flex;align-items:center;gap:10px;color:var(--suave);margin:0 0 16px}
+.esq{border-radius:8px;background:linear-gradient(90deg,#ececef 25%,#f6f6f8 50%,#ececef 75%);background-size:200% 100%;animation:brillo 1.2s ease-in-out infinite}
+.esq-titulo{height:30px;width:260px;margin-bottom:10px}
+.esq-linea{height:14px;width:100%;margin:12px 0}
+.esq-cifra{height:78px;border:0!important}
+@keyframes brillo{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.rueda,.esq{animation:none}}
+.barra-carga{position:fixed;top:0;left:0;right:0;height:3px;z-index:100;pointer-events:none;opacity:0;transition:opacity .2s}
+.barra-carga.on{opacity:1;background:linear-gradient(90deg,transparent 0,var(--rojo) 30%,var(--rojo) 70%,transparent 100%);background-size:50% 100%;background-repeat:no-repeat;animation:barra 1s ease-in-out infinite}
+@keyframes barra{from{background-position:-50% 0}to{background-position:150% 0}}
+body:has(.barra-carga.on){cursor:progress}
+@media (prefers-reduced-motion:reduce){.barra-carga.on{animation:none;background:var(--rojo)}}
+.cifras div.esq-cifra{background:linear-gradient(90deg,#ececef 25%,#f6f6f8 50%,#ececef 75%);background-size:200% 100%}

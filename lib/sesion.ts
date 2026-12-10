@@ -1,7 +1,19 @@
 // Sesión mínima: una contraseña para el panel (ADMIN_PASSWORD) y una cookie
 // firmada con SESSION_SECRET. Usa Web Crypto para funcionar también en el middleware.
+//
+// La cookie es "de sesión" (sin fecha de vencimiento): el navegador la borra al
+// cerrarse. Además vence a los 30 minutos sin uso; cada visita al panel la
+// renueva (ver middleware.ts). Así siempre pide la contraseña al volver a abrir.
 export const COOKIE = "sesion";
-const DURACION_MS = 30 * 24 * 60 * 60 * 1000;
+export const INACTIVIDAD_MS = 30 * 60 * 1000;
+
+// Opciones de la cookie: sin "expires" ni "maxAge" a propósito.
+export const opcionesCookie = () => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax" as const,
+  path: "/",
+});
 
 async function clave() {
   const secreto = process.env.SESSION_SECRET;
@@ -13,7 +25,7 @@ const aHex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16
 const deHex = (s: string) => new Uint8Array((s.match(/../g) ?? []).map((h) => parseInt(h, 16)));
 
 export async function crearSesion(ahora = Date.now()): Promise<{ valor: string; vence: Date }> {
-  const vence = ahora + DURACION_MS;
+  const vence = ahora + INACTIVIDAD_MS;
   const firma = await crypto.subtle.sign("HMAC", await clave(), new TextEncoder().encode(String(vence)));
   return { valor: `${vence}.${aHex(firma)}`, vence: new Date(vence) };
 }
