@@ -11,6 +11,22 @@ El link puede ser el de **Google** (por defecto) o el de la **página propia** (
 
 > WhatsApp con un clic mientras Xentech tramita el alta como Tech Provider de Meta. Con eso, el WhatsApp puede pasar a salir por la API desde el mismo número (coexistencia). El diseño completo, con el seguimiento de presupuestos, está en [`docs/seguimiento-resenas-diseno.md`](docs/seguimiento-resenas-diseno.md).
 
+## Usuarios
+
+Cada persona entra con su usuario y contraseña (guardada con scrypt, nunca en texto). La primera vez que se abre el panel, sin usuarios en la base, pide crear el **administrador**: para eso se usa `ADMIN_PASSWORD` como *clave de instalación*. Después el administrador crea los demás usuarios en **Usuarios** (el nombre arriba a la derecha). Los usuarios no se borran, se desactivan, así el historial sigue diciendo quién mandó cada pedido.
+
+Permisos y casillas:
+
+- El **administrador** ve todos los clientes y envíos, con quién cargó y quién mandó cada uno, y un resumen **Por usuario** en el Inicio. Solo él entra a Configuración, Reseñas web y la administración de usuarios.
+- Un **usuario común** ve solo los clientes que cargó él, con sus envíos y sus cifras.
+- Cada usuario tiene un **mail**. Sus pedidos de reseña salen desde esa casilla si es del dominio verificado en Resend (`MAIL_DOMINIO_USUARIOS`, por defecto `imagenvisual.com.uy`), y las respuestas le llegan ahí. Si es de otro dominio, salen desde `MAIL_FROM` con respuesta a su casilla. En las plantillas, `{remitente}` es el nombre de quien manda.
+
+Para no molestar dos veces al mismo cliente:
+
+- Al cargar un cliente, si ya hay otro con el **mismo mail o celular**, avisa (y, si es de otro usuario, de quién es) y deja cargarlo igual.
+- En la ficha, si ya se le pidió la reseña por ese canal (a él o a otro cliente con el mismo mail o celular), aparece un cartel con cuándo y quién, y el botón pregunta antes de volver a mandar.
+- Si alguien mandó mientras otra persona tenía la ficha abierta, el servidor frena el segundo envío y lo explica.
+
 ## Stack
 
 Next.js 15 (App Router) + TypeScript, Prisma con Postgres (Supabase) y Resend para los mails.
@@ -21,9 +37,9 @@ Necesitás Node 20 o más nuevo y una base Postgres. La más simple: un proyecto
 
 ```bash
 npm install
-cp .env.example .env        # completar DATABASE_URL, DIRECT_URL, ADMIN_PASSWORD y SESSION_SECRET
+cp .env.example .env        # completar DATABASE_URL, DIRECT_URL, ADMIN_PASSWORD (clave de instalación) y SESSION_SECRET
 npx prisma migrate deploy   # crea las tablas
-npm run dev                 # http://localhost:3000 → entrar con ADMIN_PASSWORD
+npm run dev                 # http://localhost:3000 → la primera vez pide crear el usuario administrador
 ```
 
 Sin `RESEND_API_KEY`, los mails **no salen**: se imprimen en la consola. Sirve para probar sin mandarle nada a nadie.

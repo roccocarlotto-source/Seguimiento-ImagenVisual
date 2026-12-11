@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import * as mail from "@/lib/mail";
-import { crearCliente, darDeBaja, enviarMailAhora, enviarWhatsapp, reintentar, bajaPorToken } from "@/lib/pedidos";
+import { ErrorDuplicado, crearCliente, darDeBaja, enviarMailAhora, enviarWhatsapp, pedidosPrevios, reintentar, bajaPorToken } from "@/lib/pedidos";
+import { claveCoincide, comprobarLogin, crearUsuario, editarUsuario, filtroClientes, hashClave, puedeVer, quedariaSinAdmin } from "@/lib/usuarios";
+import { remitente } from "@/lib/mail";
 import { guardarResena, estadoDelToken } from "@/lib/resenas";
 
 beforeEach(async () => {
   vi.restoreAllMocks();
-  await db.$executeRawUnsafe(`TRUNCATE "Resena","TokenResena","Envio","Cliente","Config" CASCADE`);
+  await db.$executeRawUnsafe(`TRUNCATE "Resena","TokenResena","Envio","Cliente","Config","Usuario" CASCADE`);
   await db.config.create({ data: { id: 1, linkGoogle: "https://g.page/r/prueba/review" } });
 });
 
@@ -113,5 +115,130 @@ describe("reseñas en la página propia", () => {
     const despues = new Date(Date.now() + 31 * 864e5);
     expect(await estadoDelToken(t, despues)).toEqual({ valido: false, motivo: "vencido" });
     expect((await guardarResena(t, { anonimo: true, estrellas: 3 }, despues)).ok).toBe(false);
+  });
+});
+
+describe("clientes duplicados", () => {
+  it("frena si ya hay otro con el mismo mail (sin importar mayúsculas) o el mismo celular escrito distinto", async () => {
+    const a = await ana();
+    await expect(crearCliente({ nombre: "Otra", apellido: "X", email: "ANA@ejemplo.com ", aceptaWhatsapp: false })).rejects.toBeInstanceOf(ErrorDuplicado);
+    try {
+      await crearCliente({ nombre: "Otra", apellido: "X", telefono: "+598 99 123 456", aceptaWhatsapp: true });
+      expect.unreachable();
+    } catch (e) {
+      expect((e as ErrorDuplicado).coincidencias).toEqual([{ id: a.id, nombre: "Ana", apellido: "Pérez", porMail: false, porCelular: true, duenoId: null, duenoNombre: null }]);
+    }
+    expect(await db.cliente.count()).toBe(1);
+  });
+  it("deja cargarlo igual si se confirma, y no confunde datos distintos", async () => {
+    await ana();
+    await crearCliente({ nombre: "Ana", apellido: "Hija", email: "ana@ejemplo.com", aceptaWhatsapp: false }, { forzar: true });
+    await crearCliente({ nombre: "Leo", apellido: "R", telefono: "099 999 888", email: "leo@x.com", aceptaWhatsapp: true });
+    expect(await db.cliente.count()).toBe(3);
+  });
+});
+
+describe("avisos antes de volver a mandar", () => {
+  it("cuenta los pedidos previos del cliente y de otros con el mismo contacto, con quién los mandó", async () => {
+    const rocco = await crearUsuario({ nombre: "Rocco", usuario: "rocco", email: "rocco@imagenvisual.com.uy", clave: "clave-larga-1", esAdmin: true });
+    const a = await ana();
+    const b = await crearCliente({ nombre: "Ana", apellido: "Dup", telefono: "99123456", email: "otra@x.com", aceptaWhatsapp: true }, { forzar: true });
+    await enviarWhatsapp(a.id, "GOOGLE", { usuarioId: rocco.id });
+    const previos = await pedidosPrevios(b.id, "WHATSAPP");
+    expect(previos).toHaveLength(1);
+    expect(previos[0]).toMatchObject({ porUsuario: "Rocco", otroCliente: { id: a.id, nombre: "Ana Pérez" } });
+    expect(await pedidosPrevios(b.id, "EMAIL")).toEqual([]); // el mail es distinto
+    expect((await db.envio.findFirstOrThrow()).usuarioId).toBe(rocco.id);
+  });
+  it("si alguien mandó mientras la ficha estaba abierta, no manda y explica quién fue", async () => {
+    vi.spyOn(mail, "enviarMail").mockResolvedValue({ ok: true, id: "re_1" });
+    const mari = await crearUsuario({ nombre: "Mariana", usuario: "mari", email: "mari@imagenvisual.com.uy", clave: "clave-larga-2", esAdmin: false });
+    const a = await ana();
+    // Las dos personas abren la ficha cuando no había nada (conocidos = 0).
+    expect((await enviarMailAhora(a.id, "GOOGLE", { usuarioId: mari.id, conocidos: 0 })).ok).toBe(true);
+    const r = await enviarMailAhora(a.id, "GOOGLE", { conocidos: 0 });
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.error).toMatch(/Mariana ya le pidió la reseña por mail/);
+    // Después de ver el aviso (conocidos = 1) y confirmar, sí se manda.
+    expect((await enviarMailAhora(a.id, "GOOGLE", { conocidos: 1 })).ok).toBe(true);
+    expect(await db.envio.count({ where: { estado: "ENVIADO" } })).toBe(2);
+    // Lo mismo por WhatsApp.
+    await enviarWhatsapp(a.id, "WEB", { conocidos: 0 });
+    expect((await enviarWhatsapp(a.id, "WEB", { conocidos: 0 })).ok).toBe(false);
+  });
+});
+
+describe("usuarios", () => {
+  it("guarda la contraseña con hash y valida el login", async () => {
+    const h = await hashClave("secreta-123");
+    expect(h).not.toContain("secreta");
+    expect(await claveCoincide("secreta-123", h)).toBe(true);
+    expect(await claveCoincide("otra", h)).toBe(false);
+    const u = await crearUsuario({ nombre: "Gabriel", usuario: " Gabriel ", email: "gabriel@imagenvisual.com.uy", clave: "secreta-123", esAdmin: true });
+    expect(u.usuario).toBe("gabriel");
+    expect((await comprobarLogin("GABRIEL", "secreta-123"))?.id).toBe(u.id);
+    expect(await comprobarLogin("gabriel", "mal")).toBeNull();
+    expect(await comprobarLogin("nadie", "secreta-123")).toBeNull();
+    await db.usuario.update({ where: { id: u.id }, data: { activo: false } });
+    expect(await comprobarLogin("gabriel", "secreta-123")).toBeNull(); // desactivado
+  });
+  it("rechaza usuarios repetidos, contraseñas cortas y quedarse sin administrador", async () => {
+    const g = await crearUsuario({ nombre: "G", usuario: "gabriel", email: "gabriel@imagenvisual.com.uy", clave: "secreta-123", esAdmin: true });
+    await expect(crearUsuario({ nombre: "G2", usuario: "GABRIEL", email: "g2@imagenvisual.com.uy", clave: "secreta-123", esAdmin: false })).rejects.toThrow(/Ya existe/);
+    await expect(crearUsuario({ nombre: "X", usuario: "x y", email: "xy@imagenvisual.com.uy", clave: "secreta-123", esAdmin: false })).rejects.toThrow(/usuario/);
+    await expect(crearUsuario({ nombre: "X", usuario: "xx1", email: "xx1@imagenvisual.com.uy", clave: "corta", esAdmin: false })).rejects.toThrow(/8/);
+    expect(await quedariaSinAdmin(g.id)).toBe(true);
+    await crearUsuario({ nombre: "R", usuario: "rocco", email: "rocco@imagenvisual.com.uy", clave: "secreta-456", esAdmin: true });
+    expect(await quedariaSinAdmin(g.id)).toBe(false);
+  });
+});
+
+describe("permisos y casillas de cada usuario", () => {
+  it("un usuario común solo ve sus clientes; el admin ve todos", async () => {
+    const admin = await crearUsuario({ nombre: "Gabriel", usuario: "gabriel", email: "gabriel@imagenvisual.com.uy", clave: "secreta-123", esAdmin: true });
+    const mika = await crearUsuario({ nombre: "Mikaela", usuario: "mikaela", email: "mikaela@imagenvisual.com.uy", clave: "secreta-123", esAdmin: false });
+    const hector = await crearUsuario({ nombre: "Hector", usuario: "hector", email: "hector@imagenvisual.com.uy", clave: "secreta-123", esAdmin: false });
+    await crearCliente({ nombre: "A", apellido: "M", email: "a@x.com", aceptaWhatsapp: false }, { creadoPorId: mika.id });
+    await crearCliente({ nombre: "B", apellido: "H", email: "b@x.com", aceptaWhatsapp: false }, { creadoPorId: hector.id });
+    const ver = async (u: typeof admin) => (await db.cliente.findMany({ where: filtroClientes(u), orderBy: { nombre: "asc" } })).map((c) => c.nombre);
+    expect(await ver(admin)).toEqual(["A", "B"]);
+    expect(await ver(mika)).toEqual(["A"]);
+    expect(await ver(hector)).toEqual(["B"]);
+    expect(puedeVer(hector, mika.id)).toBe(false);
+    expect(puedeVer(admin, mika.id)).toBe(true);
+  });
+  it("el duplicado de otro usuario dice de quién es", async () => {
+    const mika = await crearUsuario({ nombre: "Mikaela", usuario: "mikaela", email: "mikaela@imagenvisual.com.uy", clave: "secreta-123", esAdmin: false });
+    await crearCliente({ nombre: "Ana", apellido: "P", telefono: "099 123 456", aceptaWhatsapp: true }, { creadoPorId: mika.id });
+    try {
+      await crearCliente({ nombre: "Ana", apellido: "P", telefono: "099123456", aceptaWhatsapp: true });
+      expect.unreachable();
+    } catch (e) {
+      expect((e as ErrorDuplicado).coincidencias[0]).toMatchObject({ duenoId: mika.id, duenoNombre: "Mikaela", porCelular: true });
+    }
+  });
+  it("cada mail sale desde la casilla de quien lo manda, firmado con {remitente}", async () => {
+    const envio = vi.spyOn(mail, "enviarMail").mockResolvedValue({ ok: true, id: "re_1" });
+    await db.config.update({ where: { id: 1 }, data: { plantillaEmail: "Hola {nombre}: {link}\n\n{remitente}" } }).catch(async () => {
+      await (await import("@/lib/config")).leerConfig();
+      await db.config.update({ where: { id: 1 }, data: { plantillaEmail: "Hola {nombre}: {link}\n\n{remitente}" } });
+    });
+    const mika = await crearUsuario({ nombre: "Mikaela", usuario: "mikaela", email: "Mikaela@ImagenVisual.com.uy", clave: "secreta-123", esAdmin: false });
+    const a = await ana();
+    expect((await enviarMailAhora(a.id, "WEB", { usuarioId: mika.id })).ok).toBe(true);
+    const m = envio.mock.calls[0][0];
+    expect(m.de).toBe("Mikaela · Imagen Visual <mikaela@imagenvisual.com.uy>");
+    expect(m.responderA).toBe("mikaela@imagenvisual.com.uy");
+    expect(m.texto).toContain("\n\nMikaela");
+  });
+  it("si la casilla es de otro dominio, sale desde la dirección general con respuesta a su casilla", () => {
+    expect(remitente({ nombre: "Hector", email: "hector@gmail.com" }, "Imagen Visual")).toEqual({ de: process.env.MAIL_FROM ?? "Imagen Visual <info@imagenvisual.com.uy>", responderA: "hector@gmail.com" });
+    expect(remitente(null, "Imagen Visual").de).toBe(process.env.MAIL_FROM ?? "Imagen Visual <info@imagenvisual.com.uy>");
+  });
+  it("no deja repetir el mail entre usuarios y permite corregirlo", async () => {
+    const g = await crearUsuario({ nombre: "Gabriel", usuario: "gabriel", email: "gabriel@imagenvisual.com.uy", clave: "secreta-123", esAdmin: true });
+    await expect(crearUsuario({ nombre: "Otro", usuario: "otro", email: "GABRIEL@imagenvisual.com.uy", clave: "secreta-123", esAdmin: false })).rejects.toThrow(/ya lo tiene Gabriel/);
+    await editarUsuario(g.id, { nombre: "Gabriel C.", email: "gcarlotto@imagenvisual.com.uy" });
+    expect((await comprobarLogin("gcarlotto@imagenvisual.com.uy", "secreta-123"))?.nombre).toBe("Gabriel C."); // entra con el mail
   });
 });

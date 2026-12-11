@@ -24,10 +24,15 @@ model Cliente {
   tokenBaja      String    @unique
   bajaEmailEn    DateTime?
   bajaWhatsappEn DateTime?
+  // Quién lo cargó. Un usuario común solo ve sus clientes; el administrador ve todos.
+  creadoPorId    String?
+  creadoPor      Usuario?  @relation(fields: [creadoPorId], references: [id], onDelete: SetNull)
   creadoEn       DateTime  @default(now())
 
   envios Envio[]
   tokens TokenResena[]
+
+  @@index([creadoPorId])
 }
 
 enum Canal {
@@ -66,9 +71,31 @@ model Envio {
   enviadoEn      DateTime?
   error          String?
   idExterno      String?
+  // Quién apretó el botón (null en los envíos de antes de que hubiera usuarios).
+  usuarioId      String?
+  usuario        Usuario?    @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
   creadoEn       DateTime    @default(now())
 
   @@index([estado, programadoPara])
+  @@index([clienteId, canal])
+}
+
+// Cada persona que usa el panel. La contraseña se guarda con scrypt (nunca en texto).
+model Usuario {
+  id        String   @id @default(cuid())
+  nombre    String
+  // Con lo que entra (en minúsculas, sin espacios).
+  usuario   String   @unique
+  // Casilla del usuario: los mails de reseña que manda salen desde acá
+  // (si es del dominio verificado en Resend) y las respuestas le llegan acá.
+  email     String   @unique
+  hashClave String
+  esAdmin   Boolean  @default(false)
+  activo    Boolean  @default(true)
+  creadoEn  DateTime @default(now())
+
+  envios   Envio[]
+  clientes Cliente[]
 }
 
 model TokenResena {

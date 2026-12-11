@@ -3,15 +3,16 @@ import { completar } from "@/lib/plantilla";
 import { guardarConfigAccion } from "../acciones";
 import { Aviso } from "../ui";
 import { Boton } from "@/app/Boton";
+import { requerirAdmin } from "@/lib/usuarios";
 
 export default async function Config({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
-  const sp = await searchParams;
+  const [sp, yo] = await Promise.all([searchParams, requerirAdmin()]);
   const c = await leerConfig();
-  const ejemplo = { nombre: "Ana", apellido: "Pérez", link: c.linkGoogle || "https://g.page/r/…/review", empresa: c.empresa };
+  const ejemplo = { nombre: "Ana", apellido: "Pérez", link: c.linkGoogle || "https://g.page/r/…/review", empresa: c.empresa, remitente: yo.nombre };
   return (
     <>
       <h1>Configuración</h1>
-      <p className="sub">Variables que podés usar en los mensajes: {"{nombre}"}, {"{apellido}"}, {"{link}"} y {"{empresa}"}.</p>
+      <p className="sub">Variables que podés usar en los mensajes: {"{nombre}"}, {"{apellido}"}, {"{link}"}, {"{empresa}"} y {"{remitente}"} (el nombre de quien manda el pedido, para firmar).</p>
       <Aviso sp={sp} />
       <form action={guardarConfigAccion} style={{ display: "grid", gap: 0 }}>
         <section className="caja" style={{ display: "grid", gap: 14 }}>

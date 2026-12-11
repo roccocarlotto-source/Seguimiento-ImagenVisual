@@ -1,11 +1,23 @@
 import { env } from "./env";
 
-export type Mail = { para: string; asunto: string; texto: string; html: string };
+export type Mail = { para: string; asunto: string; texto: string; html: string; de?: string; responderA?: string };
+
+// Desde dónde sale el mail de un usuario y a dónde van las respuestas.
+// - Casilla del dominio verificado: sale desde su casilla ("Gabriel · Imagen Visual <gabriel@...>").
+// - Casilla de otro dominio (Gmail, etc.): sale desde MAIL_FROM y las respuestas le llegan a él.
+// - Sin usuario (envíos viejos): MAIL_FROM y MAIL_REPLY_TO.
+export function remitente(u: { nombre: string; email: string } | null | undefined, empresa: string): { de: string; responderA?: string } {
+  if (!u) return { de: env.mailFrom, responderA: env.mailReplyTo };
+  const email = u.email.trim().toLowerCase();
+  const nombre = `${u.nombre} · ${empresa}`.replace(/[<>"\r\n]/g, "");
+  if (email.endsWith("@" + env.mailDominioUsuarios)) return { de: `${nombre} <${email}>`, responderA: email };
+  return { de: env.mailFrom, responderA: email };
+}
 export type Resultado = { ok: true; id: string } | { ok: false; error: string };
 
 export async function enviarMail(m: Mail): Promise<Resultado> {
   if (!env.resendKey) {
-    console.log(`\n[mail simulado] Para: ${m.para}\nAsunto: ${m.asunto}\n${m.texto}\n`);
+    console.log(`\n[mail simulado] De: ${m.de ?? env.mailFrom}\nPara: ${m.para}\nAsunto: ${m.asunto}\n${m.texto}\n`);
     return { ok: true, id: "simulado" };
   }
   try {
@@ -13,12 +25,12 @@ export async function enviarMail(m: Mail): Promise<Resultado> {
       method: "POST",
       headers: { Authorization: `Bearer ${env.resendKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        from: env.mailFrom,
+        from: m.de ?? env.mailFrom,
         to: [m.para],
         subject: m.asunto,
         text: m.texto,
         html: m.html,
-        reply_to: env.mailReplyTo,
+        reply_to: m.responderA ?? env.mailReplyTo,
       }),
     });
     const cuerpo = (await r.json().catch(() => ({}))) as { id?: string; message?: string };

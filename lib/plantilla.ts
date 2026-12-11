@@ -8,7 +8,8 @@ export function completar(plantilla: string, vars: Variables): string {
   );
 }
 
-export const VARIABLES = ["nombre", "apellido", "link", "empresa"] as const;
+// {remitente}: el nombre del usuario que manda el pedido (sirve para firmar el mail).
+export const VARIABLES = ["nombre", "apellido", "link", "empresa", "remitente"] as const;
 
 export function variablesDesconocidas(plantilla: string): string[] {
   const usadas = [...plantilla.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);

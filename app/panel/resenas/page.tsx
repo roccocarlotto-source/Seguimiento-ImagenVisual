@@ -4,10 +4,12 @@ import { formatoFecha } from "@/lib/horario";
 import { moderarAccion } from "../acciones";
 import { Estrellas } from "../ui";
 import { Boton } from "@/app/Boton";
+import { requerirAdmin } from "@/lib/usuarios";
 
 const ETIQUETA = { PENDIENTE: ["Por revisar", "aviso"], APROBADA: ["Publicada", "ok"], RECHAZADA: ["Oculta", "error"] } as const;
 
 export default async function Resenas() {
+  await requerirAdmin();
   const resenas = await db.resena.findMany({ include: { token: { include: { cliente: true } } }, orderBy: [{ estado: "asc" }, { creadaEn: "desc" }] });
   const prom = resenas.filter((r) => r.estado === "APROBADA");
   const media = prom.length ? (prom.reduce((s, r) => s + r.estrellas, 0) / prom.length).toFixed(1) : "—";

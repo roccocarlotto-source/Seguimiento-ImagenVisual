@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { completar, variablesDesconocidas } from "@/lib/plantilla";
 import { normalizarTelefono, mostrarTelefono } from "@/lib/telefono";
 import { dentroDeHorario } from "@/lib/horario";
-import { contrasenaCorrecta, crearSesion, sesionValida } from "@/lib/sesion";
+import { claveDeInstalacionCorrecta, crearSesion, sesionValida } from "@/lib/sesion";
 import { validarCliente } from "@/lib/pedidos";
 import { validarResena, nombrePublico } from "@/lib/resenas";
 
@@ -34,18 +34,21 @@ describe("horario (Montevideo, UTC-3)", () => {
 });
 
 describe("sesión", () => {
-  it("acepta su firma y rechaza una alterada o vencida", async () => {
-    const s = await crearSesion();
-    expect(await sesionValida(s.valor)).toBe(true);
-    expect(await sesionValida(s.valor.replace(/.$/, (c) => (c === "0" ? "1" : "0")))).toBe(false);
-    expect(await sesionValida(String(Date.now() + 1e6) + "." + s.valor.split(".")[1])).toBe(false);
-    expect(await sesionValida(s.valor, Date.now() + 29 * 60e3)).toBe(true);
-    expect(await sesionValida(s.valor, Date.now() + 31 * 60e3)).toBe(false); // 30 min sin uso
-    expect(await sesionValida(undefined)).toBe(false);
+  it("guarda el usuario, acepta su firma y rechaza una alterada, cambiada de usuario o vencida", async () => {
+    const s = await crearSesion("usr1");
+    expect(await sesionValida(s.valor)).toBe("usr1");
+    expect(await sesionValida(s.valor.replace(/.$/, (c) => (c === "0" ? "1" : "0")))).toBeNull();
+    expect(await sesionValida(s.valor.replace(/^usr1/, "usr2"))).toBeNull(); // no se puede cambiar de usuario
+    const [u, , firma] = s.valor.split(".");
+    expect(await sesionValida(`${u}.${Date.now() + 1e6}.${firma}`)).toBeNull(); // ni estirar el vencimiento
+    expect(await sesionValida(s.valor, Date.now() + 29 * 60e3)).toBe("usr1");
+    expect(await sesionValida(s.valor, Date.now() + 31 * 60e3)).toBeNull(); // 30 min sin uso
+    expect(await sesionValida(undefined)).toBeNull();
+    expect(await sesionValida("1234.abcd")).toBeNull(); // formato viejo, sin usuario
   });
-  it("compara la contraseña", () => {
-    expect(contrasenaCorrecta(process.env.ADMIN_PASSWORD!)).toBe(true);
-    expect(contrasenaCorrecta("otra")).toBe(false);
+  it("compara la clave de instalación", () => {
+    expect(claveDeInstalacionCorrecta(process.env.ADMIN_PASSWORD!)).toBe(true);
+    expect(claveDeInstalacionCorrecta("otra")).toBe(false);
   });
 });
 
