@@ -25,8 +25,8 @@ export function validarCliente(d: DatosCliente): string[] {
   if (!d.apellido.trim()) errores.push("Falta el apellido.");
   if (!d.telefono?.trim() && !d.email?.trim()) errores.push("Cargá al menos un teléfono o un mail.");
   if (d.email?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email.trim())) errores.push("El mail no parece válido.");
-  if (d.telefono?.trim() && d.aceptaWhatsapp && !normalizarTelefono(d.telefono))
-    errores.push("Ese teléfono no sirve para WhatsApp (tiene que ser un celular, por ejemplo 099 123 456).");
+  if (d.telefono?.trim() && !normalizarTelefono(d.telefono))
+    errores.push("Ese celular no parece válido (por ejemplo 099 123 456). Si es un teléfono fijo, dejá el celular vacío y cargá el mail.");
   return errores;
 }
 
@@ -99,7 +99,6 @@ export function motivoSinMail(c: Pick<Cliente, "email" | "bajaEmailEn">): string
 }
 
 export function motivoSinWhatsapp(c: Pick<Cliente, "telefono" | "aceptaWhatsapp" | "bajaWhatsappEn">): string | null {
-  if (!c.aceptaWhatsapp) return "El cliente no aceptó que le escribamos por WhatsApp.";
   if (!normalizarTelefono(c.telefono)) return "El cliente no tiene un celular válido.";
   if (c.bajaWhatsappEn) return "El cliente pidió no recibir más mensajes.";
   return null;

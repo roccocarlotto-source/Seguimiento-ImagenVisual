@@ -121,13 +121,6 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
             <label>Celular<input type="tel" name="telefono" defaultValue={c.telefono ?? ""} /></label>
             <label>Mail<input type="email" name="email" defaultValue={c.email ?? ""} /></label>
           </div>
-          <fieldset>
-            <legend>¿Aceptó WhatsApp?</legend>
-            <div className="fila">
-              <label className="op"><input type="radio" name="aceptaWhatsapp" value="si" defaultChecked={c.aceptaWhatsapp} />Sí</label>
-              <label className="op"><input type="radio" name="aceptaWhatsapp" value="no" defaultChecked={!c.aceptaWhatsapp} />No</label>
-            </div>
-          </fieldset>
           <div><Boton>Guardar cambios</Boton></div>
         </form>
       </section>

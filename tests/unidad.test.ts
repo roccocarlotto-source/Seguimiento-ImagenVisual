@@ -56,7 +56,7 @@ describe("validaciones", () => {
   it("cliente", () => {
     expect(validarCliente({ nombre: "", apellido: "P", aceptaWhatsapp: false })).toHaveLength(2);
     expect(validarCliente({ nombre: "A", apellido: "P", telefono: "2202 5656", aceptaWhatsapp: true })[0]).toMatch(/celular/);
-    expect(validarCliente({ nombre: "A", apellido: "P", telefono: "2202 5656", aceptaWhatsapp: false })).toEqual([]);
+    expect(validarCliente({ nombre: "A", apellido: "P", telefono: "2202 5656", email: "a@x.com", aceptaWhatsapp: true })[0]).toMatch(/fijo/); // un fijo no se carga como celular
   });
   it("reseña", () => {
     expect(validarResena({ anonimo: false, estrellas: 0 })).toBeTruthy();

@@ -34,13 +34,11 @@ export type EstadoNuevoCliente = {
 // no lo carga: devuelve los parecidos para que la persona decida (abrir su ficha o cargar igual).
 export async function crearClienteAccion(_prev: EstadoNuevoCliente, f: FormData): Promise<EstadoNuevoCliente> {
   const yo = await requerirUsuario();
-  const valores = Object.fromEntries(["nombre", "apellido", "telefono", "email", "aceptaWhatsapp"].map((k) => [k, txt(f, k)]));
-  const acepta = valores.aceptaWhatsapp;
-  if (acepta !== "si" && acepta !== "no") return { error: "Marcá si el cliente acepta WhatsApp (sí o no).", valores };
+  const valores = Object.fromEntries(["nombre", "apellido", "telefono", "email"].map((k) => [k, txt(f, k)]));
   let id = "";
   try {
     const c = await crearCliente(
-      { nombre: valores.nombre, apellido: valores.apellido, telefono: valores.telefono, email: valores.email, aceptaWhatsapp: acepta === "si" },
+      { nombre: valores.nombre, apellido: valores.apellido, telefono: valores.telefono, email: valores.email, aceptaWhatsapp: true },
       { forzar: txt(f, "forzar") === "1", creadoPorId: yo.id },
     );
     id = c.id;
@@ -63,7 +61,7 @@ export async function editarClienteAccion(f: FormData) {
     apellido: txt(f, "apellido"),
     telefono: txt(f, "telefono"),
     email: txt(f, "email"),
-    aceptaWhatsapp: txt(f, "aceptaWhatsapp") === "si",
+    aceptaWhatsapp: true,
   };
   const errores = validarCliente(datos);
   if (errores.length) volverCon(`/panel/clientes/${id}`, "error", errores.join(" "));

@@ -40,14 +40,6 @@ export function FormNuevo() {
         <label>Celular<input type="tel" name="telefono" placeholder="099 123 456" autoComplete="off" defaultValue={v.telefono} /></label>
         <label>Mail<input type="email" name="email" placeholder="cliente@correo.com" autoComplete="off" defaultValue={v.email} /></label>
       </div>
-      <fieldset>
-        <legend>¿El cliente aceptó que le escribamos por WhatsApp?</legend>
-        <div className="fila">
-          <label className="op"><input type="radio" name="aceptaWhatsapp" value="si" required defaultChecked={v.aceptaWhatsapp === "si"} />Sí</label>
-          <label className="op"><input type="radio" name="aceptaWhatsapp" value="no" defaultChecked={v.aceptaWhatsapp === "no"} />No</label>
-        </div>
-        <p className="ayuda" style={{ margin: "4px 0 0" }}>Por ejemplo: nos escribió él por WhatsApp, o lo acordamos en persona o por teléfono.</p>
-      </fieldset>
       <div className="fila">
         {dup.length > 0
           ? <Boton className="btn" name="forzar" value="1" espera="Guardando…">Es otra persona: cargar igual</Boton>

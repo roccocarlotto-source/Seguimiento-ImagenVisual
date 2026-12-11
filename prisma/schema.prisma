@@ -18,8 +18,9 @@ model Cliente {
   apellido       String
   telefono       String?
   email          String?
-  // Obligatorio al cargar: ¿el cliente aceptó que le escribamos por WhatsApp?
-  aceptaWhatsapp Boolean
+  // Ya no se pregunta al cargar (siempre true). Se deja para un futuro envío por la
+  // API de WhatsApp, que pide el consentimiento. Para no escribirle: "Bajas" en la ficha.
+  aceptaWhatsapp Boolean   @default(true)
   // Token para el enlace de baja que va en cada mail. No adivinable.
   tokenBaja      String    @unique
   bajaEmailEn    DateTime?

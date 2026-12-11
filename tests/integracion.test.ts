@@ -79,8 +79,8 @@ describe("enviar por WhatsApp (botón)", () => {
     expect(await db.envio.findFirstOrThrow()).toMatchObject({ canal: "WHATSAPP", estado: "ENVIADO" });
   });
 
-  it("no lo arma si el cliente no aceptó WhatsApp o pidió la baja", async () => {
-    const c = await crearCliente({ nombre: "Bea", apellido: "G", telefono: "099 111 222", email: "b@x.com", aceptaWhatsapp: false });
+  it("no lo arma si el cliente no tiene celular o pidió la baja", async () => {
+    const c = await crearCliente({ nombre: "Bea", apellido: "G", email: "b@x.com", aceptaWhatsapp: true });
     expect((await enviarWhatsapp(c.id, "GOOGLE")).ok).toBe(false);
     const d = await ana();
     await darDeBaja(d.id, "WHATSAPP");
