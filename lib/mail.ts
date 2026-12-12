@@ -3,13 +3,13 @@ import { env } from "./env";
 export type Mail = { para: string; asunto: string; texto: string; html: string; de?: string; responderA?: string };
 
 // Desde dónde sale el mail de un usuario y a dónde van las respuestas.
-// - Casilla del dominio verificado: sale desde su casilla ("Gabriel · Imagen Visual <gabriel@...>").
+// - Casilla del dominio verificado: sale desde su casilla ("IMAGEN VISUAL · Gabriel <gabriel@...>"; la empresa siempre en mayúsculas).
 // - Casilla de otro dominio (Gmail, etc.): sale desde MAIL_FROM y las respuestas le llegan a él.
 // - Sin usuario (envíos viejos): MAIL_FROM y MAIL_REPLY_TO.
 export function remitente(u: { nombre: string; email: string } | null | undefined, empresa: string): { de: string; responderA?: string } {
   if (!u) return { de: env.mailFrom, responderA: env.mailReplyTo };
   const email = u.email.trim().toLowerCase();
-  const nombre = `${u.nombre} · ${empresa}`.replace(/[<>"\r\n]/g, "");
+  const nombre = `${empresa.toUpperCase()} · ${u.nombre}`.replace(/[<>"\r\n]/g, "");
   if (email.endsWith("@" + env.mailDominioUsuarios)) return { de: `${nombre} <${email}>`, responderA: email };
   return { de: env.mailFrom, responderA: email };
 }

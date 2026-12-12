@@ -227,7 +227,7 @@ describe("permisos y casillas de cada usuario", () => {
     const a = await ana();
     expect((await enviarMailAhora(a.id, "WEB", { usuarioId: mika.id })).ok).toBe(true);
     const m = envio.mock.calls[0][0];
-    expect(m.de).toBe("Mikaela · Imagen Visual <mikaela@imagenvisual.com.uy>");
+    expect(m.de).toBe("IMAGEN VISUAL · Mikaela <mikaela@imagenvisual.com.uy>");
     expect(m.responderA).toBe("mikaela@imagenvisual.com.uy");
     expect(m.texto).toContain("\n\nMikaela");
   });
