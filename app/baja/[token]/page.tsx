@@ -16,7 +16,7 @@ export default async function Baja({ params, searchParams }: { params: Promise<{
   const config = await leerConfig();
   return (
     <main className="resena">
-      <p className="marca"><b>IMAGEN</b> VISUAL</p>
+      <p className="marca"><img className="logo" src="/logo-imagen-visual.png" alt="Imagen Visual" width={197} height={50} /></p>
       <div className="tarjeta">
         {sp.listo ? <><h1>Listo</h1><p className="bajada">No te vamos a mandar más mails de {config.empresa}.</p></>
         : sp.error ? <><h1>Este link no es válido</h1><p className="bajada">Si querés darte de baja, respondé el mail y lo hacemos nosotros.</p></>

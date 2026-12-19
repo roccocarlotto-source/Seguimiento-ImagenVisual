@@ -25,7 +25,7 @@ export default async function Resena({ params, searchParams }: { params: Promise
   const [estado, config] = await Promise.all([estadoDelToken(token), leerConfig()]);
   return (
     <main className="resena">
-      <p className="marca"><b>IMAGEN</b> VISUAL</p>
+      <p className="marca"><img className="logo" src="/logo-imagen-visual.png" alt="Imagen Visual" width={197} height={50} /></p>
       {!estado.valido ? (
         <div className="tarjeta"><h1>{MOTIVOS[estado.motivo]}</h1><p>Si querés dejar tu opinión, escribinos a {config.empresa}.</p></div>
       ) : (

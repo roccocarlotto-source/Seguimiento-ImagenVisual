@@ -4,11 +4,12 @@ import * as mail from "@/lib/mail";
 import { ErrorDuplicado, crearCliente, darDeBaja, enviarMailAhora, enviarWhatsapp, pedidosPrevios, reintentar, bajaPorToken } from "@/lib/pedidos";
 import { claveCoincide, comprobarLogin, crearUsuario, editarUsuario, filtroClientes, hashClave, puedeVer, quedariaSinAdmin } from "@/lib/usuarios";
 import { remitente } from "@/lib/mail";
+import { BLOQUEO_MS, VENTANA_MS, limpiarIntentos, minutosBloqueado, registrarFallo } from "@/lib/intentos";
 import { guardarResena, estadoDelToken } from "@/lib/resenas";
 
 beforeEach(async () => {
   vi.restoreAllMocks();
-  await db.$executeRawUnsafe(`TRUNCATE "Resena","TokenResena","Envio","Cliente","Config","Usuario" CASCADE`);
+  await db.$executeRawUnsafe(`TRUNCATE "Resena","TokenResena","Envio","Cliente","Config","Usuario","IntentoLogin" CASCADE`);
   await db.config.create({ data: { id: 1, linkGoogle: "https://g.page/r/prueba/review" } });
 });
 
@@ -240,5 +241,36 @@ describe("permisos y casillas de cada usuario", () => {
     await expect(crearUsuario({ nombre: "Otro", usuario: "otro", email: "GABRIEL@imagenvisual.com.uy", clave: "secreta-123", esAdmin: false })).rejects.toThrow(/ya lo tiene Gabriel/);
     await editarUsuario(g.id, { nombre: "Gabriel C.", email: "gcarlotto@imagenvisual.com.uy" });
     expect((await comprobarLogin("gcarlotto@imagenvisual.com.uy", "secreta-123"))?.nombre).toBe("Gabriel C."); // entra con el mail
+  });
+});
+
+describe("freno a quien prueba contraseñas", () => {
+  it("bloquea un usuario 15 minutos después de 5 intentos fallidos", async () => {
+    const t0 = new Date("2026-12-19T12:00:00Z");
+    const u = ["u:mikaela"];
+    for (let i = 0; i < 4; i++) await registrarFallo(u, t0);
+    expect(await minutosBloqueado(u, t0)).toBe(0); // 4 fallos: todavía puede probar
+    await registrarFallo(u, t0);
+    expect(await minutosBloqueado(u, t0)).toBe(15);
+    expect(await minutosBloqueado(u, new Date(t0.getTime() + BLOQUEO_MS + 1000))).toBe(0); // pasado el bloqueo
+  });
+  it("la IP aguanta más intentos (20) y los fallos viejos no cuentan", async () => {
+    const t0 = new Date("2026-12-19T12:00:00Z");
+    const ip = ["ip:1.2.3.4"];
+    for (let i = 0; i < 19; i++) await registrarFallo(ip, t0);
+    expect(await minutosBloqueado(ip, t0)).toBe(0);
+    await registrarFallo(ip, t0);
+    expect(await minutosBloqueado(ip, t0)).toBe(15);
+    const u = ["u:hector"];
+    for (let i = 0; i < 4; i++) await registrarFallo(u, t0);
+    await registrarFallo(u, new Date(t0.getTime() + VENTANA_MS + 1000)); // pasó la ventana: empieza de nuevo
+    expect(await minutosBloqueado(u, new Date(t0.getTime() + VENTANA_MS + 1000))).toBe(0);
+  });
+  it("al entrar bien se borra el contador del usuario", async () => {
+    const t0 = new Date();
+    for (let i = 0; i < 4; i++) await registrarFallo(["u:gabriel"], t0);
+    await limpiarIntentos(["u:gabriel"]);
+    await registrarFallo(["u:gabriel"], t0);
+    expect(await minutosBloqueado(["u:gabriel"], t0)).toBe(0);
   });
 });

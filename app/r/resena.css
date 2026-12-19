@@ -1,5 +1,6 @@
 .resena{max-width:560px;margin:0 auto;padding:32px 18px 60px}
 .resena .marca{text-align:center;margin:0 0 18px}
+.resena .marca .logo{display:inline-block;width:220px;max-width:70%;height:auto}
 .tarjeta{background:#fff;border:1px solid var(--linea);border-radius:18px;padding:26px 22px;display:grid;gap:16px}
 .tarjeta h1{font-size:24px}.bajada{color:var(--suave);margin:-8px 0 0}
 .tarjeta .error{background:#fee2e2;color:#7f1d1d;padding:10px 12px;border-radius:10px;margin:0}

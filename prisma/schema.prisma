@@ -142,3 +142,12 @@ model Config {
   horaHasta            Int    @default(20)
   diasVenceToken       Int    @default(30)
 }
+
+// Intentos fallidos de entrar, para frenar a quien prueba contraseñas.
+// clave: "u:<usuario>", "ip:<dirección>" o "instalacion".
+model IntentoLogin {
+  clave          String    @id
+  fallidos       Int       @default(0)
+  primeroEn      DateTime  @default(now())
+  bloqueadoHasta DateTime?
+}

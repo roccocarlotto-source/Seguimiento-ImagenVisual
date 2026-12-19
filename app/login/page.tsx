@@ -1,7 +1,8 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { COOKIE, claveDeInstalacionCorrecta, crearSesion, opcionesCookie } from "@/lib/sesion";
-import { ErrorUsuario, comprobarLogin, crearUsuario, hayUsuarios } from "@/lib/usuarios";
+import { ErrorUsuario, comprobarLogin, crearUsuario, hayUsuarios, normalizarUsuario } from "@/lib/usuarios";
+import { ipDelVisitante, limpiarIntentos, minutosBloqueado, registrarFallo } from "@/lib/intentos";
 import { Boton } from "@/app/Boton";
 
 const destinoSeguro = (v: string) => (v.startsWith("/") && !v.startsWith("//") ? v : "/panel");
@@ -9,8 +10,16 @@ const destinoSeguro = (v: string) => (v.startsWith("/") && !v.startsWith("//") ?
 async function entrar(form: FormData) {
   "use server";
   const volver = String(form.get("volver") || "/panel");
-  const u = await comprobarLogin(String(form.get("usuario") || ""), String(form.get("clave") || ""));
-  if (!u) redirect(`/login?error=1&volver=${encodeURIComponent(volver)}`);
+  const usuario = String(form.get("usuario") || "");
+  const claves = [`u:${normalizarUsuario(usuario)}`, `ip:${await ipDelVisitante()}`];
+  const espera = await minutosBloqueado(claves);
+  if (espera) redirect(`/login?bloqueado=${espera}&volver=${encodeURIComponent(volver)}`);
+  const u = await comprobarLogin(usuario, String(form.get("clave") || ""));
+  if (!u) {
+    await registrarFallo(claves);
+    redirect(`/login?error=1&volver=${encodeURIComponent(volver)}`);
+  }
+  await limpiarIntentos([claves[0]]);
   (await cookies()).set(COOKIE, (await crearSesion(u.id)).valor, opcionesCookie());
   redirect(destinoSeguro(volver));
 }
@@ -20,7 +29,13 @@ async function crearPrimero(form: FormData) {
   "use server";
   const volverError = (m: string): never => redirect(`/login?error2=${encodeURIComponent(m)}`);
   if (await hayUsuarios()) redirect("/login");
-  if (!claveDeInstalacionCorrecta(String(form.get("instalacion") || ""))) volverError("La clave de instalación no es correcta.");
+  const claves = ["instalacion", `ip:${await ipDelVisitante()}`];
+  const espera = await minutosBloqueado(claves);
+  if (espera) volverError(`Demasiados intentos. Probá de nuevo en ${espera} minuto${espera === 1 ? "" : "s"}.`);
+  if (!claveDeInstalacionCorrecta(String(form.get("instalacion") || ""))) {
+    await registrarFallo(claves);
+    volverError("La clave de instalación no es correcta.");
+  }
   const clave = String(form.get("clave") || "");
   if (clave !== String(form.get("clave2") || "")) volverError("Las dos contraseñas no coinciden.");
   let id = "";
@@ -34,7 +49,7 @@ async function crearPrimero(form: FormData) {
   redirect("/panel/usuarios?ok=" + encodeURIComponent("Listo, ya tenés tu usuario. Desde acá podés crear los de los demás."));
 }
 
-export default async function Login({ searchParams }: { searchParams: Promise<{ error?: string; error2?: string; volver?: string; salio?: string }> }) {
+export default async function Login({ searchParams }: { searchParams: Promise<{ error?: string; error2?: string; volver?: string; salio?: string; bloqueado?: string }> }) {
   const sp = await searchParams;
   const primeraVez = !(await hayUsuarios());
   return (
@@ -62,6 +77,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
           <>
             <h1>Entrar</h1>
             {sp.error && <p className="msg error" role="alert">Usuario o contraseña incorrectos.</p>}
+            {sp.bloqueado && <p className="msg error" role="alert">Demasiados intentos fallidos. Probá de nuevo en {Number(sp.bloqueado) || 15} minuto{Number(sp.bloqueado) === 1 ? "" : "s"}.</p>}
             {sp.salio && !sp.error && <p className="msg">Tu sesión se cerró. Volvé a entrar.</p>}
             <form action={entrar} style={{ display: "grid", gap: 14 }}>
               <input type="hidden" name="volver" value={sp.volver ?? "/panel"} />

@@ -71,3 +71,11 @@ npm test
 - WhatsApp solo a quien lo aceptó, y cada mensaje ofrece la baja.
 - Un link de la página propia sirve para **una** reseña y vence (30 días por defecto).
 - Un mail que falló se puede reintentar, y nunca sale dos veces aunque se toque dos veces.
+
+## Seguridad
+
+- **Login:** después de 5 intentos fallidos para un usuario (o 20 desde una misma IP) en 15 minutos, se bloquea 15 minutos. Se guarda en la tabla `IntentoLogin`. La clave de instalación tiene el mismo freno.
+- **Supabase:** todas las tablas tienen RLS activado y sin políticas, así que la API pública de Supabase (PostgREST) no puede leer ni escribir nada. La app entra como dueña de las tablas y no se ve afectada.
+- **Encabezados** (`next.config.ts`): HSTS, prohibido meter el panel en un iframe (`frame-ancestors 'none'`), `nosniff`, `Referrer-Policy` y `Permissions-Policy`.
+- **Dependencias:** `npm audit` marca alertas en `postcss` (dentro de Next) y en la configuración de Prisma. Se usan al compilar, no las toca un visitante. Se arreglan con Next 16 y Prisma 7 (cambios mayores, pendientes).
+- **Dominio:** `APP_URL=https://resenas.imagenvisual.com.uy`. Los links viejos con fly.dev siguen andando.
