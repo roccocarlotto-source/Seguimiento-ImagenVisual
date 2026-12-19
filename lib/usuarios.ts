@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import type { Usuario } from "@prisma/client";
 import { db } from "./db";
 import { COOKIE, sesionValida } from "./sesion";
+import { conAviso } from "./aviso";
 
 const scrypt = promisify(scryptCb) as (clave: string, sal: Buffer, largo: number) => Promise<Buffer>;
 
@@ -81,10 +82,10 @@ export async function hayUsuarios(): Promise<boolean> {
 
 // El usuario conectado (o null si la sesión no vale o lo desactivaron).
 export async function usuarioActual(): Promise<Usuario | null> {
-  const uid = await sesionValida((await cookies()).get(COOKIE)?.value);
-  if (!uid) return null;
-  const u = await db.usuario.findUnique({ where: { id: uid } });
-  return u?.activo ? u : null;
+  const s = await sesionValida((await cookies()).get(COOKIE)?.value);
+  if (!s) return null;
+  const u = await db.usuario.findUnique({ where: { id: s.uid } });
+  return u?.activo && u.versionSesion === s.ver ? u : null;
 }
 
 export async function requerirUsuario(): Promise<Usuario> {
@@ -95,7 +96,7 @@ export async function requerirUsuario(): Promise<Usuario> {
 
 export async function requerirAdmin(): Promise<Usuario> {
   const u = await requerirUsuario();
-  if (!u.esAdmin) redirect("/panel?error=" + encodeURIComponent("Eso solo lo puede hacer un administrador."));
+  if (!u.esAdmin) redirect(conAviso("/panel", "error", "Eso solo lo puede hacer un administrador."));
   return u;
 }
 

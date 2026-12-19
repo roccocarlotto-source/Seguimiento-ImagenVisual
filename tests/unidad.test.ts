@@ -34,17 +34,29 @@ describe("horario (Montevideo, UTC-3)", () => {
 });
 
 describe("sesión", () => {
-  it("guarda el usuario, acepta su firma y rechaza una alterada, cambiada de usuario o vencida", async () => {
-    const s = await crearSesion("usr1");
-    expect(await sesionValida(s.valor)).toBe("usr1");
-    expect(await sesionValida(s.valor.replace(/.$/, (c) => (c === "0" ? "1" : "0")))).toBeNull();
-    expect(await sesionValida(s.valor.replace(/^usr1/, "usr2"))).toBeNull(); // no se puede cambiar de usuario
-    const [u, , firma] = s.valor.split(".");
-    expect(await sesionValida(`${u}.${Date.now() + 1e6}.${firma}`)).toBeNull(); // ni estirar el vencimiento
-    expect(await sesionValida(s.valor, Date.now() + 29 * 60e3)).toBe("usr1");
-    expect(await sesionValida(s.valor, Date.now() + 31 * 60e3)).toBeNull(); // 30 min sin uso
+  it("guarda usuario y versión, acepta su firma y rechaza una alterada, cambiada o vencida", async () => {
+    const t0 = Date.now();
+    const s = await crearSesion({ uid: "usr1", ver: 3 }, t0);
+    expect(await sesionValida(s.valor, t0)).toEqual({ uid: "usr1", ver: 3, inicio: t0 });
+    expect(await sesionValida(s.valor.replace(/.$/, (c) => (c === "0" ? "1" : "0")), t0)).toBeNull();
+    expect(await sesionValida(s.valor.replace(/^usr1/, "usr2"), t0)).toBeNull(); // no se puede cambiar de usuario
+    expect(await sesionValida(s.valor.replace(/^usr1\.3\./, "usr1.2."), t0)).toBeNull(); // ni volver a una versión vieja
+    const [u, v, ini, , firma] = s.valor.split(".");
+    expect(await sesionValida(`${u}.${v}.${ini}.${t0 + 1e6}.${firma}`, t0)).toBeNull(); // ni estirar el vencimiento
+    expect(await sesionValida(s.valor, t0 + 29 * 60e3)).not.toBeNull();
+    expect(await sesionValida(s.valor, t0 + 31 * 60e3)).toBeNull(); // 30 min sin uso
     expect(await sesionValida(undefined)).toBeNull();
-    expect(await sesionValida("1234.abcd")).toBeNull(); // formato viejo, sin usuario
+    expect(await sesionValida("usr1.1234.abcd")).toBeNull(); // formato viejo
+  });
+  it("renovándola sin parar, igual vence a las 12 horas de haber entrado", async () => {
+    const t0 = Date.now();
+    let s = await crearSesion({ uid: "usr1", ver: 0 }, t0);
+    for (let t = t0 + 20 * 60e3; t < t0 + 11.9 * 3600e3; t += 20 * 60e3) {
+      const d = await sesionValida(s.valor, t);
+      expect(d).not.toBeNull();
+      s = await crearSesion(d!, t); // lo que hace el middleware en cada visita
+    }
+    expect(await sesionValida(s.valor, t0 + 12 * 3600e3 + 1000)).toBeNull();
   });
   it("compara la clave de instalación", () => {
     expect(claveDeInstalacionCorrecta(process.env.ADMIN_PASSWORD!)).toBe(true);
@@ -64,5 +76,26 @@ describe("validaciones", () => {
     expect(validarResena({ anonimo: false, estrellas: 5, comentario: "x".repeat(1001) })).toBeTruthy();
     expect(validarResena({ anonimo: true, estrellas: 4 })).toBeNull();
     expect(nombrePublico("Ana", "pérez")).toBe("Ana P.");
+  });
+});
+
+describe("redirección después de entrar", () => {
+  it("acepta solo rutas internas", async () => {
+    const { destinoSeguro } = await import("@/lib/destino");
+    expect(destinoSeguro("/panel/clientes")).toBe("/panel/clientes");
+    expect(destinoSeguro("/panel?x=1&y=%20")).toBe("/panel?x=1&y=%20");
+    for (const malo of ["//evil.example", "/\\evil.example", "/\\/evil.example", "https://evil.example", "/panel\nx", " /panel", "javascript:alert(1)", ""])
+      expect(destinoSeguro(malo)).toBe("/panel");
+  });
+});
+
+describe("avisos firmados", () => {
+  it("muestra solo avisos que firmó la app", async () => {
+    const { conAviso, avisoValido } = await import("@/lib/aviso");
+    const url = new URL("http://x" + conAviso("/panel", "error", "Ese cliente no existe."));
+    expect(avisoValido("error", url.searchParams.get("error")!, url.searchParams.get("f")!)).toBe("Ese cliente no existe.");
+    expect(avisoValido("error", "Llamá al 099 000 000", url.searchParams.get("f")!)).toBeNull(); // texto cambiado
+    expect(avisoValido("ok", url.searchParams.get("error")!, url.searchParams.get("f")!)).toBeNull(); // otro tipo
+    expect(avisoValido("error", "Llamá al 099 000 000", undefined)).toBeNull(); // sin firma
   });
 });

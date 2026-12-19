@@ -2,8 +2,8 @@
 // Usa Web Crypto para funcionar también en el middleware (que no toca la base).
 //
 // La cookie es "de sesión" (sin fecha de vencimiento): el navegador la borra al
-// cerrarse. Además vence a los 30 minutos sin uso; cada visita al panel la
-// renueva (ver middleware.ts). Así siempre pide entrar al volver a abrir.
+// cerrarse. Además vence a los 30 minutos sin uso (cada visita al panel la
+// renueva, ver middleware.ts) y a las 12 horas de haber entrado, se use o no.
 // Que el usuario siga activo lo controla lib/usuarios.ts contra la base.
 export const COOKIE = "sesion";
 export const INACTIVIDAD_MS = 30 * 60 * 1000;
@@ -25,21 +25,34 @@ async function clave() {
 const aHex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 const deHex = (s: string) => new Uint8Array((s.match(/../g) ?? []).map((h) => parseInt(h, 16)));
 
-// Valor de la cookie: <usuarioId>.<vence>.<firma>
-export async function crearSesion(usuarioId: string, ahora = Date.now()): Promise<{ valor: string; vence: Date }> {
-  if (!/^[a-z0-9]+$/i.test(usuarioId)) throw new Error("Id de usuario inválido");
-  const vence = ahora + INACTIVIDAD_MS;
-  const firma = await crypto.subtle.sign("HMAC", await clave(), new TextEncoder().encode(`${usuarioId}.${vence}`));
-  return { valor: `${usuarioId}.${vence}.${aHex(firma)}`, vence: new Date(vence) };
+// Una sesión dura como máximo esto desde que se entró, aunque se siga usando.
+export const DURACION_MAXIMA_MS = 12 * 60 * 60 * 1000;
+
+export type DatosSesion = { uid: string; ver: number; inicio: number };
+
+// Valor de la cookie: <usuarioId>.<versión>.<inicio>.<vence>.<firma>
+// La versión se compara con Usuario.versionSesion: al cambiar la contraseña o
+// tocar "Salir" sube, y todas las cookies viejas de ese usuario dejan de valer.
+export async function crearSesion(d: { uid: string; ver: number; inicio?: number }, ahora = Date.now()): Promise<{ valor: string; vence: Date }> {
+  if (!/^[a-z0-9]+$/i.test(d.uid) || !Number.isInteger(d.ver) || d.ver < 0) throw new Error("Datos de sesión inválidos");
+  const inicio = d.inicio ?? ahora;
+  const vence = Math.min(ahora + INACTIVIDAD_MS, inicio + DURACION_MAXIMA_MS);
+  const base = `${d.uid}.${d.ver}.${inicio}.${vence}`;
+  const firma = await crypto.subtle.sign("HMAC", await clave(), new TextEncoder().encode(base));
+  return { valor: `${base}.${aHex(firma)}`, vence: new Date(vence) };
 }
 
-// Devuelve el id del usuario si la cookie es auténtica y no venció; si no, null.
-export async function sesionValida(valor: string | undefined, ahora = Date.now()): Promise<string | null> {
+// Los datos de la sesión si la cookie es auténtica y no venció; si no, null.
+// (Que la versión siga siendo la del usuario lo controla lib/usuarios.ts contra la base.)
+export async function sesionValida(valor: string | undefined, ahora = Date.now()): Promise<DatosSesion | null> {
   if (!valor) return null;
-  const [uid, vence, firma, ...resto] = valor.split(".");
-  if (resto.length || !uid || !vence || !firma || !/^[0-9a-f]{64}$/.test(firma) || Number(vence) < ahora) return null;
-  const ok = await crypto.subtle.verify("HMAC", await clave(), deHex(firma), new TextEncoder().encode(`${uid}.${vence}`));
-  return ok ? uid : null;
+  const partes = valor.split(".");
+  if (partes.length !== 5) return null;
+  const [uid, ver, inicio, vence, firma] = partes;
+  if (!/^[a-z0-9]+$/i.test(uid) || !/^\d+$/.test(ver) || !/^\d+$/.test(inicio) || !/^\d+$/.test(vence) || !/^[0-9a-f]{64}$/.test(firma)) return null;
+  if (Number(vence) < ahora || Number(inicio) + DURACION_MAXIMA_MS < ahora) return null;
+  const ok = await crypto.subtle.verify("HMAC", await clave(), deHex(firma), new TextEncoder().encode(`${uid}.${ver}.${inicio}.${vence}`));
+  return ok ? { uid, ver: Number(ver), inicio: Number(inicio) } : null;
 }
 
 // ADMIN_PASSWORD ya no es la contraseña del panel: solo se pide una vez, para

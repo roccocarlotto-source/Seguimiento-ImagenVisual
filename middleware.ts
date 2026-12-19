@@ -2,11 +2,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { COOKIE, crearSesion, opcionesCookie, sesionValida } from "./lib/sesion";
 
 export async function middleware(req: NextRequest) {
-  const uid = await sesionValida(req.cookies.get(COOKIE)?.value);
-  if (uid) {
-    // Sesión válida: se renueva, así solo vence tras 30 minutos sin usar el panel.
+  const s = await sesionValida(req.cookies.get(COOKIE)?.value);
+  if (s) {
+    // Sesión válida: se renueva (30 minutos más sin uso), sin pasar de 12 horas desde que se entró.
     const res = NextResponse.next();
-    res.cookies.set(COOKIE, (await crearSesion(uid)).valor, opcionesCookie());
+    res.cookies.set(COOKIE, (await crearSesion(s)).valor, opcionesCookie());
     return res;
   }
   if (req.nextUrl.pathname.startsWith("/api/")) {

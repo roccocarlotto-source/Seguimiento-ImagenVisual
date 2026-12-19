@@ -4,14 +4,18 @@ import { COOKIE, claveDeInstalacionCorrecta, crearSesion, opcionesCookie } from 
 import { ErrorUsuario, comprobarLogin, crearUsuario, hayUsuarios, normalizarUsuario } from "@/lib/usuarios";
 import { ipDelVisitante, limpiarIntentos, minutosBloqueado, registrarFallo } from "@/lib/intentos";
 import { Boton } from "@/app/Boton";
+import { avisoValido, conAviso } from "@/lib/aviso";
+import { destinoSeguro } from "@/lib/destino";
 
-const destinoSeguro = (v: string) => (v.startsWith("/") && !v.startsWith("//") ? v : "/panel");
 
 async function entrar(form: FormData) {
   "use server";
   const volver = String(form.get("volver") || "/panel");
   const usuario = String(form.get("usuario") || "");
-  const claves = [`u:${normalizarUsuario(usuario)}`, `ip:${await ipDelVisitante()}`];
+  // El freno por usuario va atado a la IP: así nadie puede dejar afuera a un
+  // empleado probando contraseñas mal desde otra conexión.
+  const ip = await ipDelVisitante();
+  const claves = [`u:${normalizarUsuario(usuario)}|ip:${ip}`, `ip:${ip}`];
   const espera = await minutosBloqueado(claves);
   if (espera) redirect(`/login?bloqueado=${espera}&volver=${encodeURIComponent(volver)}`);
   const u = await comprobarLogin(usuario, String(form.get("clave") || ""));
@@ -20,16 +24,17 @@ async function entrar(form: FormData) {
     redirect(`/login?error=1&volver=${encodeURIComponent(volver)}`);
   }
   await limpiarIntentos([claves[0]]);
-  (await cookies()).set(COOKIE, (await crearSesion(u.id)).valor, opcionesCookie());
+  (await cookies()).set(COOKIE, (await crearSesion({ uid: u.id, ver: u.versionSesion })).valor, opcionesCookie());
   redirect(destinoSeguro(volver));
 }
 
 // Solo funciona mientras no hay ningún usuario: crea el primero, como administrador.
 async function crearPrimero(form: FormData) {
   "use server";
-  const volverError = (m: string): never => redirect(`/login?error2=${encodeURIComponent(m)}`);
+  const volverError = (m: string): never => redirect(conAviso("/login", "error2", m));
   if (await hayUsuarios()) redirect("/login");
-  const claves = ["instalacion", `ip:${await ipDelVisitante()}`];
+  const ip = await ipDelVisitante();
+  const claves = [`instalacion|ip:${ip}`, `ip:${ip}`];
   const espera = await minutosBloqueado(claves);
   if (espera) volverError(`Demasiados intentos. Probá de nuevo en ${espera} minuto${espera === 1 ? "" : "s"}.`);
   if (!claveDeInstalacionCorrecta(String(form.get("instalacion") || ""))) {
@@ -45,11 +50,11 @@ async function crearPrimero(form: FormData) {
     if (e instanceof ErrorUsuario) volverError(e.message);
     throw e;
   }
-  (await cookies()).set(COOKIE, (await crearSesion(id)).valor, opcionesCookie());
-  redirect("/panel/usuarios?ok=" + encodeURIComponent("Listo, ya tenés tu usuario. Desde acá podés crear los de los demás."));
+  (await cookies()).set(COOKIE, (await crearSesion({ uid: id, ver: 0 })).valor, opcionesCookie());
+  redirect(conAviso("/panel/usuarios", "ok", "Listo, ya tenés tu usuario. Desde acá podés crear los de los demás."));
 }
 
-export default async function Login({ searchParams }: { searchParams: Promise<{ error?: string; error2?: string; volver?: string; salio?: string; bloqueado?: string }> }) {
+export default async function Login({ searchParams }: { searchParams: Promise<{ error?: string; error2?: string; volver?: string; salio?: string; bloqueado?: string; f?: string }> }) {
   const sp = await searchParams;
   const primeraVez = !(await hayUsuarios());
   return (
@@ -60,7 +65,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
           <>
             <h1>Crear el primer usuario</h1>
             <p className="ayuda">Todavía no hay usuarios. Este va a ser el administrador: después crea los de los demás.</p>
-            {sp.error2 && <p className="msg error" role="alert">{sp.error2}</p>}
+            {avisoValido("error2", sp.error2, sp.f) && <p className="msg error" role="alert">{sp.error2}</p>}
             <form action={crearPrimero} style={{ display: "grid", gap: 14 }}>
               <label>Clave de instalación<input type="password" name="instalacion" required autoComplete="off" />
                 <span className="ayuda">Es la contraseña que se usaba antes para entrar al panel.</span></label>

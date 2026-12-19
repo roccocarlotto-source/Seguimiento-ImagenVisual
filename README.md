@@ -74,7 +74,10 @@ npm test
 
 ## Seguridad
 
-- **Login:** después de 5 intentos fallidos para un usuario (o 20 desde una misma IP) en 15 minutos, se bloquea 15 minutos. Se guarda en la tabla `IntentoLogin`. La clave de instalación tiene el mismo freno.
+- **Login:** después de 5 intentos fallidos para un usuario desde una misma IP (o 20 desde una IP con cualquier usuario) en 15 minutos, esa IP queda bloqueada 15 minutos. El freno por usuario va atado a la IP, así nadie puede dejar afuera a un empleado desde otra conexión. Se guarda en la tabla `IntentoLogin`. La clave de instalación tiene el mismo freno.
+- **Sesión:** la cookie lleva la versión de sesión del usuario (`Usuario.versionSesion`). Cambiar la contraseña o tocar "Salir" la sube y corta todas sus sesiones abiertas. Una sesión vence a los 30 minutos sin uso y, como máximo, a las 12 horas de haber entrado.
+- **Redirección después de entrar:** solo rutas internas (`lib/destino.ts`).
+- **Avisos** (`?ok=` / `?error=`): van firmados (`lib/aviso.ts`). Uno armado a mano en un link no se muestra.
 - **Supabase:** todas las tablas tienen RLS activado y sin políticas, así que la API pública de Supabase (PostgREST) no puede leer ni escribir nada. La app entra como dueña de las tablas y no se ve afectada.
 - **Encabezados** (`next.config.ts`): HSTS, prohibido meter el panel en un iframe (`frame-ancestors 'none'`), `nosniff`, `Referrer-Policy` y `Permissions-Policy`.
 - **Dependencias:** `npm audit` marca alertas en `postcss` (dentro de Next) y en la configuración de Prisma. Se usan al compilar, no las toca un visitante. Se arreglan con Next 16 y Prisma 7 (cambios mayores, pendientes).

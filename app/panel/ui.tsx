@@ -1,8 +1,12 @@
 import type { EstadoEnvio, Canal, Destino } from "@prisma/client";
+import { avisoValido } from "@/lib/aviso";
 
-export function Aviso({ sp }: { sp: { ok?: string; error?: string } }) {
-  if (sp.error) return <p className="msg error" role="alert">{sp.error}</p>;
-  if (sp.ok) return <p className="msg ok" role="status">{sp.ok}</p>;
+// Solo muestra avisos firmados por la app (ver lib/aviso.ts).
+export function Aviso({ sp }: { sp: { ok?: string; error?: string; f?: string } }) {
+  const error = avisoValido("error", sp.error, sp.f);
+  if (error) return <p className="msg error" role="alert">{error}</p>;
+  const ok = avisoValido("ok", sp.ok, sp.f);
+  if (ok) return <p className="msg ok" role="status">{ok}</p>;
   return null;
 }
 

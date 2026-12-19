@@ -3,6 +3,7 @@ import { estadoDelToken, guardarResena, MAX_COMENTARIO } from "@/lib/resenas";
 import { leerConfig } from "@/lib/config";
 import "../resena.css";
 import { Boton } from "@/app/Boton";
+import { avisoValido, conAviso } from "@/lib/aviso";
 
 export const dynamic = "force-dynamic";
 
@@ -14,13 +15,13 @@ async function enviar(form: FormData) {
     estrellas: Number(form.get("estrellas")),
     comentario: String(form.get("comentario") ?? ""),
   });
-  if (!r.ok) redirect(`/r/${encodeURIComponent(token)}?error=${encodeURIComponent(r.error)}`);
+  if (!r.ok) redirect(conAviso(`/r/${encodeURIComponent(token)}`, "error", r.error));
   redirect(`/r/${encodeURIComponent(token)}/gracias`);
 }
 
 const MOTIVOS = { "no-existe": "Este link no es válido.", vencido: "Este link venció.", usado: "Con este link ya se dejó una reseña. ¡Gracias!" };
 
-export default async function Resena({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ error?: string }> }) {
+export default async function Resena({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ error?: string; f?: string }> }) {
   const [{ token }, sp] = await Promise.all([params, searchParams]);
   const [estado, config] = await Promise.all([estadoDelToken(token), leerConfig()]);
   return (
@@ -32,7 +33,7 @@ export default async function Resena({ params, searchParams }: { params: Promise
         <form action={enviar} className="tarjeta">
           <h1>Hola {estado.nombre}, ¿cómo te fue con {config.empresa}?</h1>
           <p className="bajada">Tu opinión nos ayuda a mejorar y a que otros nos conozcan.</p>
-          {sp.error && <p className="error" role="alert">{sp.error}</p>}
+          {avisoValido("error", sp.error, sp.f) && <p className="error" role="alert">{sp.error}</p>}
           <input type="hidden" name="token" value={token} />
           <fieldset className="estrellas-in">
             <legend>Tu calificación</legend>

@@ -3,13 +3,14 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { conAviso } from "@/lib/aviso";
 import type { Destino } from "@prisma/client";
 import { db } from "@/lib/db";
-import { COOKIE } from "@/lib/sesion";
+import { COOKIE, crearSesion, opcionesCookie } from "@/lib/sesion";
 import { leerConfig } from "@/lib/config";
 import { variablesDesconocidas } from "@/lib/plantilla";
 import { ErrorDeUso, ErrorDuplicado, crearCliente, darDeBaja, enviarMailAhora, reintentar, validarCliente, type Coincidencia } from "@/lib/pedidos";
-import { ErrorUsuario, claveCoincide, crearUsuario, editarUsuario, filtroClientes, hashClave, puedeVer, quedariaSinAdmin, requerirAdmin, requerirUsuario, validarNuevaClave } from "@/lib/usuarios";
+import { ErrorUsuario, claveCoincide, crearUsuario, editarUsuario, filtroClientes, hashClave, puedeVer, quedariaSinAdmin, requerirAdmin, requerirUsuario, usuarioActual, validarNuevaClave } from "@/lib/usuarios";
 import type { Usuario } from "@prisma/client";
 
 // Un usuario común solo puede tocar los clientes que cargó él.
@@ -19,8 +20,7 @@ async function exigirCliente(yo: Usuario, id: string) {
 }
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
-const volverCon = (ruta: string, tipo: "ok" | "error", msg: string): never =>
-  redirect(`${ruta}${ruta.includes("?") ? "&" : "?"}${tipo}=${encodeURIComponent(msg)}`);
+const volverCon = (ruta: string, tipo: "ok" | "error", msg: string): never => redirect(conAviso(ruta, tipo, msg));
 const destinoDe = (f: FormData): Destino => (txt(f, "destino") === "WEB" ? "WEB" : "GOOGLE");
 
 export type EstadoNuevoCliente = {
@@ -153,7 +153,10 @@ export async function guardarConfigAccion(f: FormData) {
   volverCon("/panel/config", "ok", "Configuración guardada.");
 }
 
+// Salir corta todas las sesiones de ese usuario (en esta y en otras computadoras).
 export async function salirAccion() {
+  const yo = await usuarioActual();
+  if (yo) await db.usuario.update({ where: { id: yo.id }, data: { versionSesion: { increment: 1 } } });
   (await cookies()).delete(COOKIE);
   redirect("/login");
 }
@@ -183,8 +186,13 @@ export async function cambiarClaveAccion(f: FormData) {
   } else if (!yo.esAdmin) volverCon(U, "error", "Solo un administrador puede cambiar la contraseña de otro.");
   const mala = validarNuevaClave(nueva);
   if (mala) volverCon(U, "error", mala);
-  await db.usuario.update({ where: { id }, data: { hashClave: await hashClave(nueva) } });
-  volverCon(U, "ok", id === yo.id ? "Tu contraseña cambió." : "Contraseña cambiada. Pasásela a esa persona.");
+  // Cambiar la contraseña corta todas las sesiones abiertas de ese usuario.
+  const u = await db.usuario.update({ where: { id }, data: { hashClave: await hashClave(nueva), versionSesion: { increment: 1 } } });
+  if (id === yo.id) {
+    // Quien cambió su propia contraseña sigue adentro en esta computadora.
+    (await cookies()).set(COOKIE, (await crearSesion({ uid: u.id, ver: u.versionSesion })).valor, opcionesCookie());
+  }
+  volverCon(U, "ok", id === yo.id ? "Tu contraseña cambió. Se cerraron tus sesiones en otras computadoras." : "Contraseña cambiada. Se cerraron sus sesiones abiertas; pasásela a esa persona.");
 }
 
 export async function activarUsuarioAccion(f: FormData) {

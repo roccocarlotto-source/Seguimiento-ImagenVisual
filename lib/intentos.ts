@@ -1,5 +1,7 @@
 // Freno a quien intenta adivinar contraseñas.
-// Se cuentan los intentos fallidos por usuario y por dirección IP. Al llegar al
+// Se cuentan los intentos fallidos por usuario desde cada IP ("u:<usuario>|ip:<ip>",
+// 5 intentos) y por IP ("ip:<ip>", 20). Atar el usuario a la IP evita que alguien
+// deje afuera a un empleado probando contraseñas mal desde su propia conexión. Al llegar al
 // límite dentro de la ventana, esa clave queda bloqueada un rato. Se guarda en la
 // base (y no en memoria) para que no se borre si la máquina de Fly se apaga.
 import { headers } from "next/headers";

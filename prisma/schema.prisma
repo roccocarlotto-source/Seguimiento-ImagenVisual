@@ -93,6 +93,8 @@ model Usuario {
   hashClave String
   esAdmin   Boolean  @default(false)
   activo    Boolean  @default(true)
+  // Sube al cambiar la contraseña o al salir: corta todas las sesiones abiertas.
+  versionSesion Int  @default(0)
   creadoEn  DateTime @default(now())
 
   envios   Envio[]
@@ -144,7 +146,7 @@ model Config {
 }
 
 // Intentos fallidos de entrar, para frenar a quien prueba contraseñas.
-// clave: "u:<usuario>", "ip:<dirección>" o "instalacion".
+// clave: "u:<usuario>|ip:<ip>", "instalacion|ip:<ip>" o "ip:<ip>".
 model IntentoLogin {
   clave          String    @id
   fallidos       Int       @default(0)
