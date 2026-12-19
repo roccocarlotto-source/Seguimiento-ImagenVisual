@@ -11,8 +11,7 @@ export default async function Usuarios({ searchParams }: { searchParams: Promise
     ? await db.usuario.findMany({ orderBy: [{ activo: "desc" }, { nombre: "asc" }], include: { _count: { select: { envios: true } } } })
     : [];
 
-  const dominio = env.mailDominioUsuarios;
-  const saleDeSuCasilla = (email: string) => email.toLowerCase().endsWith("@" + dominio);
+  const dominio = env.mailDominioEnvio;
   return (
     <>
       <h1>Usuarios</h1>
@@ -21,7 +20,7 @@ export default async function Usuarios({ searchParams }: { searchParams: Promise
 
       <section className="caja">
         <h2>Tu contraseña</h2>
-        <p className="ayuda" style={{ marginTop: 0 }}>Entrás como <b>{yo.usuario}</b>{yo.esAdmin ? " (administrador)" : ""}. Tus pedidos de reseña por mail salen desde <b>{yo.email}</b>{saleDeSuCasilla(yo.email) ? "" : " (como respuesta: el mail sale desde la dirección general)"}.</p>
+        <p className="ayuda" style={{ marginTop: 0 }}>Entrás como <b>{yo.usuario}</b>{yo.esAdmin ? " (administrador)" : ""}. Tus pedidos de reseña por mail salen desde <b>{yo.usuario}@{dominio}</b> y las respuestas de los clientes te llegan a <b>{yo.email}</b>.</p>
         <form action={cambiarClaveAccion} className="grid2" style={{ alignItems: "end" }}>
           <label>Contraseña actual<input type="password" name="actual" required autoComplete="current-password" /></label>
           <label>Contraseña nueva (mínimo 8)<input type="password" name="clave" required minLength={8} autoComplete="new-password" /></label>
@@ -37,8 +36,8 @@ export default async function Usuarios({ searchParams }: { searchParams: Promise
               <div className="grid2">
                 <label>Nombre<input type="text" name="nombre" required placeholder="Mariana" /></label>
                 <label>Usuario (para entrar)<input type="text" name="usuario" required placeholder="mariana" autoComplete="off" autoCapitalize="none" /></label>
-                <label>Mail<input type="email" name="email" required placeholder={`mariana@${dominio}`} autoComplete="off" />
-                  <span className="ayuda">Sus pedidos de reseña salen desde esta casilla. Tiene que ser @{dominio}; si es de otro lado, salen desde la dirección general y las respuestas le llegan a esta.</span></label>
+                <label>Mail<input type="email" name="email" required placeholder="mariana@imagenvisual.com.uy" autoComplete="off" />
+                  <span className="ayuda">Su casilla de siempre: ahí le llegan las respuestas de los clientes. Los pedidos salen desde <b>usuario@{dominio}</b>, un subdominio aparte para cuidar el mail de la empresa.</span></label>
                 <label>Contraseña inicial (mínimo 8)<input type="text" name="clave" required minLength={8} autoComplete="off" />
                   <span className="ayuda">Pasásela a esa persona; después la puede cambiar acá mismo.</span></label>
                 <fieldset>
@@ -62,7 +61,7 @@ export default async function Usuarios({ searchParams }: { searchParams: Promise
                 <tr key={u.id} style={u.activo ? undefined : { opacity: 0.55 }}>
                   <td>{u.nombre}{u.id === yo.id && <span className="ayuda"> (vos)</span>}</td>
                   <td>{u.usuario}</td>
-                  <td>{u.email}{!saleDeSuCasilla(u.email) && <><br /><span className="ayuda">sale desde la dirección general</span></>}</td>
+                  <td>{u.email}<br /><span className="ayuda">sale desde {u.usuario}@{dominio}</span></td>
                   <td>{!u.activo ? <span className="chip">Desactivado</span> : u.esAdmin ? <span className="chip rojo">Administrador</span> : "Usuario"}</td>
                   <td>{u._count.envios}</td>
                   <td>

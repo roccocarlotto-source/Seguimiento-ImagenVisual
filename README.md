@@ -19,7 +19,7 @@ Permisos y casillas:
 
 - El **administrador** ve todos los clientes y envíos, con quién cargó y quién mandó cada uno, y un resumen **Por usuario** en el Inicio. Solo él entra a Configuración, Reseñas web y la administración de usuarios.
 - Un **usuario común** ve solo los clientes que cargó él, con sus envíos y sus cifras.
-- Cada usuario tiene un **mail**. Sus pedidos de reseña salen desde esa casilla si es del dominio verificado en Resend (`MAIL_DOMINIO_USUARIOS`, por defecto `imagenvisual.com.uy`), y las respuestas le llegan ahí. Si es de otro dominio, salen desde `MAIL_FROM` con respuesta a su casilla. En las plantillas, `{remitente}` es el nombre de quien manda.
+- Cada usuario tiene un **mail** (su casilla de siempre). Sus pedidos de reseña salen desde el subdominio de envío con su usuario (por ejemplo `IMAGEN VISUAL · Mikaela Olivar <mikaela@resenas.imagenvisual.com.uy>`), y las respuestas de los clientes le llegan a su casilla. El subdominio es el de `MAIL_FROM` (se puede forzar con `MAIL_DOMINIO_ENVIO`). Así, si un filtro de spam marca estos mails, no afecta al mail diario de imagenvisual.com.uy. En las plantillas, `{remitente}` es el nombre de quien manda.
 
 Para no molestar dos veces al mismo cliente:
 

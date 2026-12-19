@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import * as mail from "@/lib/mail";
 import { ErrorDuplicado, crearCliente, darDeBaja, enviarMailAhora, enviarWhatsapp, pedidosPrevios, reintentar, bajaPorToken } from "@/lib/pedidos";
@@ -195,6 +195,8 @@ describe("usuarios", () => {
 });
 
 describe("permisos y casillas de cada usuario", () => {
+  beforeEach(() => { vi.stubEnv("MAIL_DOMINIO_ENVIO", "resenas.imagenvisual.com.uy"); });
+  afterEach(() => { vi.unstubAllEnvs(); });
   it("un usuario común solo ve sus clientes; el admin ve todos", async () => {
     const admin = await crearUsuario({ nombre: "Gabriel", usuario: "gabriel", email: "gabriel@imagenvisual.com.uy", clave: "secreta-123", esAdmin: true });
     const mika = await crearUsuario({ nombre: "Mikaela", usuario: "mikaela", email: "mikaela@imagenvisual.com.uy", clave: "secreta-123", esAdmin: false });
@@ -228,12 +230,13 @@ describe("permisos y casillas de cada usuario", () => {
     const a = await ana();
     expect((await enviarMailAhora(a.id, "WEB", { usuarioId: mika.id })).ok).toBe(true);
     const m = envio.mock.calls[0][0];
-    expect(m.de).toBe("IMAGEN VISUAL · Mikaela <mikaela@imagenvisual.com.uy>");
+    expect(m.de).toBe("IMAGEN VISUAL · Mikaela <mikaela@resenas.imagenvisual.com.uy>");
     expect(m.responderA).toBe("mikaela@imagenvisual.com.uy");
     expect(m.texto).toContain("\n\nMikaela");
   });
-  it("si la casilla es de otro dominio, sale desde la dirección general con respuesta a su casilla", () => {
-    expect(remitente({ nombre: "Hector", email: "hector@gmail.com" }, "Imagen Visual")).toEqual({ de: process.env.MAIL_FROM ?? "Imagen Visual <info@imagenvisual.com.uy>", responderA: "hector@gmail.com" });
+  it("siempre sale desde el subdominio de envío, con respuesta a la casilla del usuario", () => {
+    // Aunque la casilla sea de Gmail, sale desde el subdominio y las respuestas van a su casilla.
+    expect(remitente({ nombre: "Héctor Araújo", email: "Hector@Gmail.com", usuario: "hector" }, "Imagen Visual")).toEqual({ de: "IMAGEN VISUAL · Héctor Araújo <hector@resenas.imagenvisual.com.uy>", responderA: "hector@gmail.com" });
     expect(remitente(null, "Imagen Visual").de).toBe(process.env.MAIL_FROM ?? "Imagen Visual <info@imagenvisual.com.uy>");
   });
   it("no deja repetir el mail entre usuarios y permite corregirlo", async () => {

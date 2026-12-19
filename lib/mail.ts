@@ -3,15 +3,16 @@ import { env } from "./env";
 export type Mail = { para: string; asunto: string; texto: string; html: string; de?: string; responderA?: string };
 
 // Desde dónde sale el mail de un usuario y a dónde van las respuestas.
-// - Casilla del dominio verificado: sale desde su casilla ("IMAGEN VISUAL · Gabriel <gabriel@...>"; la empresa siempre en mayúsculas).
-// - Casilla de otro dominio (Gmail, etc.): sale desde MAIL_FROM y las respuestas le llegan a él.
+// - Sale desde el subdominio de envío con el usuario de esa persona
+//   ("IMAGEN VISUAL · Mikaela Olivar <mikaela@resenas.imagenvisual.com.uy>"; la empresa siempre en mayúsculas),
+//   así el dominio principal de la empresa no queda expuesto si un filtro de spam marca estos mails.
+// - Las respuestas del cliente van a la casilla de siempre de esa persona.
 // - Sin usuario (envíos viejos): MAIL_FROM y MAIL_REPLY_TO.
-export function remitente(u: { nombre: string; email: string } | null | undefined, empresa: string): { de: string; responderA?: string } {
+export function remitente(u: { nombre: string; email: string; usuario: string } | null | undefined, empresa: string): { de: string; responderA?: string } {
   if (!u) return { de: env.mailFrom, responderA: env.mailReplyTo };
-  const email = u.email.trim().toLowerCase();
   const nombre = `${empresa.toUpperCase()} · ${u.nombre}`.replace(/[<>"\r\n]/g, "");
-  if (email.endsWith("@" + env.mailDominioUsuarios)) return { de: `${nombre} <${email}>`, responderA: email };
-  return { de: env.mailFrom, responderA: email };
+  const local = u.usuario.toLowerCase().replace(/[^a-z0-9._-]/g, "") || "resenas";
+  return { de: `${nombre} <${local}@${env.mailDominioEnvio}>`, responderA: u.email.trim().toLowerCase() };
 }
 export type Resultado = { ok: true; id: string } | { ok: false; error: string };
 

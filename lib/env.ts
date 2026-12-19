@@ -14,11 +14,12 @@ export const env = {
   get mailReplyTo() {
     return process.env.MAIL_REPLY_TO || undefined;
   },
-  // Dominio verificado en Resend desde el que pueden salir los mails de cada usuario
-  // (por ejemplo gabriel@imagenvisual.com.uy). Si la casilla de un usuario es de
-  // otro dominio, el mail sale desde MAIL_FROM y las respuestas le llegan a él.
-  get mailDominioUsuarios() {
-    return (process.env.MAIL_DOMINIO_USUARIOS || "imagenvisual.com.uy").toLowerCase();
+  // Dominio desde el que salen los pedidos de reseña de cada usuario: el de
+  // MAIL_FROM (resenas.imagenvisual.com.uy). Es un subdominio aparte para que,
+  // si algún filtro de spam lo marca, no afecte al mail diario de la empresa.
+  get mailDominioEnvio() {
+    const m = this.mailFrom.match(/@([^>\s]+)>?\s*$/);
+    return (process.env.MAIL_DOMINIO_ENVIO || m?.[1] || "resenas.imagenvisual.com.uy").toLowerCase();
   },
   // Sin clave de Resend, los mails se muestran en la consola y no salen.
   get resendKey() {
